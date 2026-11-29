@@ -52,6 +52,8 @@ function initIndexFinder(finder: HTMLElement): void {
     const input = event.target;
     if (!(input instanceof HTMLInputElement)) return;
     if (!input.classList.contains('pagefind-ui__search-input')) return;
+    // The placeholder hands its query to Pagefind once loaded; until then the index stays.
+    if (input.hasAttribute('data-search-placeholder')) return;
     searching = input.value.trim() !== '';
     apply();
   });
