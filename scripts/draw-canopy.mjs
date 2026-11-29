@@ -149,10 +149,9 @@ function box() {
   return b;
 }
 
-// A vine enters from the top edge and wanders across the canopy. Returns what stays on
-// the vine and, apart from it, the leaves that are to flutter on their own.
+// A vine enters from the top edge and wanders across the canopy.
 function vine(rand, opts, depth) {
-  const { startX, droop, span, leafCount, leafSize, kinds, loose = 0 } = opts;
+  const { startX, droop, span, leafCount, leafSize, kinds } = opts;
   const { crisp, points } = depth;
   const p0 = [startX, -40];
   const p1 = [startX + span * 0.25, droop * 0.9];
@@ -171,7 +170,6 @@ function vine(rand, opts, depth) {
   const parts = [
     `<path d="M${pt(p0)} C${pt(p1)} ${pt(p2)} ${pt(p3)}" fill="none" stroke="#000" stroke-width="${f(leafSize * 0.06)}" stroke-linecap="round"/>`,
   ];
-  const leaves = [];
   for (let i = 0; i < leafCount; i++) {
     const t = (i + 0.5 + (rand() - 0.5) * 0.6) / leafCount;
     const [x, y] = at(t);
@@ -211,15 +209,6 @@ function vine(rand, opts, depth) {
     const reach = size * (crisp ? 0.36 : 0.45);
     const centre = [sx + Math.sin(radians) * reach, sy - Math.cos(radians) * reach];
     const radius = size * (crisp ? 0.86 : 0.78);
-    // Every other leaf flutters on its own, until the vine has given up `loose` of them:
-    // each one costs the browser a layer, and a twig stripped bare would be a line.
-    if (i % 2 === 1 && leaves.length < loose) {
-      const own = box();
-      own.add(x, y, 2);
-      own.add(...centre, radius);
-      leaves.push({ body: drawn.join(''), bounds: own, hinge: [x, y] });
-      continue;
-    }
     bounds.add(...centre, radius);
     parts.push(...drawn);
     if (crisp && rand() < 0.2) {
@@ -230,7 +219,7 @@ function vine(rand, opts, depth) {
       bounds.add(x, y + 40, 60);
     }
   }
-  return { body: parts.join(''), bounds, leaves, hinge: p0 };
+  return { body: parts.join(''), bounds };
 }
 
 // How far a layer hangs from the page decides how its shadow falls: far from it, the

@@ -36,6 +36,28 @@ const searchLabel = uiOptions.translations?.search_label ?? placeholder;
   </p>
 </div>
 <script>
+  // A `?url` import keeps Pagefind's stylesheet out of the page's eager <link>s.
+  import pagefindStylesheet from '@pagefind/default-ui/css/ui.css?url';
+
+  let stylesheet: Promise<void> | null = null;
+  const loadStylesheet = (): Promise<void> => {
+    stylesheet ??= new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = pagefindStylesheet;
+      link.onload = () => resolve();
+      link.onerror = () => {
+        link.remove();
+        stylesheet = null;
+        reject(new Error('Pagefind stylesheet failed to load'));
+      };
+      // Ahead of the site's own sheets, so their equal-specificity overrides still win.
+      const first = document.head.querySelector('link[rel="stylesheet"], style');
+      document.head.insertBefore(link, first);
+    });
+    return stylesheet;
+  };
+
   for (const element of document.querySelectorAll<HTMLElement>('[data-search-options]')) {
     const placeholderInput = element.querySelector<HTMLInputElement>('[data-search-placeholder]');
     const errorBox = element.querySelector<HTMLElement>('[data-search-error]');
@@ -52,7 +74,7 @@ const searchLabel = uiOptions.translations?.search_label ?? placeholder;
         try {
           const [{ PagefindUI }] = await Promise.all([
             import('@pagefind/default-ui'),
-            import('@pagefind/default-ui/css/ui.css'),
+            loadStylesheet(),
           ]);
           const value = placeholderInput?.value ?? '';
           const selectionStart = placeholderInput?.selectionStart ?? value.length;

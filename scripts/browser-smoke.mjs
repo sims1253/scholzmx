@@ -392,10 +392,12 @@ try {
     page.on('request', track);
     await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
     page.off('request', track);
+    // Vite names the emitted Pagefind UI assets ui.<hash>.css and ui-core.<hash>.js.
+    const pagefindAsset = /pagefind|\/_astro\/ui[.-]/i;
     assert.equal(
-      requested.filter((url) => /pagefind/i.test(url)).length,
+      requested.filter((url) => pagefindAsset.test(url)).length,
       0,
-      `Pagefind should stay unloaded until search is interacted with on ${path}: ${requested.filter((url) => /pagefind/i.test(url)).join(', ')}`
+      `Pagefind should stay unloaded until search is interacted with on ${path}: ${requested.filter((url) => pagefindAsset.test(url)).join(', ')}`
     );
     assert.equal(
       await page.$eval('[data-search-options]', (el) => el.dataset.searchReady ?? ''),
@@ -437,6 +439,11 @@ try {
           term
         );
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
+        assert.notEqual(
+          await page.$eval('.nc-item', (card) => card.style.display),
+          'none',
+          `The index should stay visible while Pagefind loads on ${path}`
+        );
         releaseChunk();
         await page.waitForSelector('[data-search-options][data-search-ready="true"]');
         const handedOff = await page.$eval('.pagefind-ui__search-input', (input) => ({
