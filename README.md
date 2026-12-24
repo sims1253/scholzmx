@@ -196,6 +196,8 @@ The October updates add a few useful options for future work:
   now; the new input support is useful if tool versions move to mise later.
 
 ### Performance Philosophy
+- Resting the pointer on a link prerenders that page (speculation rules in `BaseLayout.astro`), so a click opens it ready; browsers without them prefetch the fonts the next page needs
+- Internal links end in a slash, because GitHub Pages answers the others with a redirect first; `scripts/address-check.mjs` fails on one that does not
 - Stylesheets under 4 kB are inlined; the large shared one stays a cached file
 - Aggressive image optimization with Sharp
 - CSS code splitting for faster initial loads

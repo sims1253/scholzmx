@@ -15,6 +15,14 @@ html {
   }
 }
 
+/* Moving between pages is the same short cross-fade as changing the light (below). The
+   canopy, the header and the paper are on every page, so only the writing seems to change. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 @layer enhancements {
   /* Smarter text wrapping for headings and body copy */
   @supports (text-wrap: balance) {
@@ -123,7 +131,7 @@ html {
     }
   }
 
-  /* Changing the light is a short, plain cross-fade (theme-toggle.ts); the light switch
+  /* Changing the light or the page is a short, plain cross-fade; the light switch
      plays its own change (LightSwitch.astro). */
   ::view-transition-group(root),
   ::view-transition-old(root),

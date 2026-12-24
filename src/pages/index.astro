@@ -29,7 +29,7 @@ const niches = [
   {
     kind: 'desk' as const,
     kept: newestPost && {
-      href: `/blog/${newestPost.id}`,
+      href: `/blog/${newestPost.id}/`,
       title: newestPost.data.title,
       when: yearOf(newestPost.data.date),
     },
@@ -47,7 +47,7 @@ const niches = [
   {
     kind: 'pantry' as const,
     kept: newestRecipe && {
-      href: `/recipes/${newestRecipe.id}`,
+      href: `/recipes/${newestRecipe.id}/`,
       title: newestRecipe.data.title,
       when: newestRecipe.data.date ? yearOf(newestRecipe.data.date) : undefined,
     },

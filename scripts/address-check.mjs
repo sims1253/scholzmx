@@ -71,6 +71,16 @@ for (const sitemap of all(read('robots.txt'), /^Sitemap:\s*(\S+)/gm)) {
 let canonicals = 0;
 for (const file of globSync('**/*.html', { cwd: dist })) {
   const html = read(file);
+  // Pages are served as directories: a link without the last slash costs every visitor a
+  // redirect before the page starts to load.
+  if (!isRedirect(file)) {
+    for (const link of all(html, /<a\s[^>]*?href="(\/[^"/][^"]*)"/g)) {
+      const { pathname } = new URL(link, site);
+      if (!pathname.endsWith('/') && !/\.\w+$/.test(pathname)) {
+        problems.push(`${file}: link to ${link} needs a slash after the path`);
+      }
+    }
+  }
   const image = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
   if (image) expectServed(image, `${file} og:image`);
   const canonical = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];

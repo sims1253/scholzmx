@@ -104,4 +104,6 @@ function init(): void {
   watch();
 }
 
-init();
+// A page prepared before the click waits for its visitor: nothing on the ledge moves unseen.
+if (document.prerendering) document.addEventListener('prerenderingchange', init, { once: true });
+else init();

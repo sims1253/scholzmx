@@ -28,7 +28,7 @@ const { steps, prepMinutes } = recipe.data;
 const minutes = steps ? timing(steps, prepMinutes).total : 0;
 const isoDuration = `PT${Math.floor(minutes / 60)}H${minutes % 60}M`;
 const tags = recipe.data.tags ?? [];
-const tagLinks = tags.map((text) => ({ text, href: `/recipes?tag=${encodeURIComponent(text)}` }));
+const tagLinks = tags.map((text) => ({ text, href: `/recipes/?tag=${encodeURIComponent(text)}` }));
 ---
 
 <BaseLayout
@@ -103,7 +103,7 @@ const tagLinks = tags.map((text) => ({ text, href: `/recipes?tag=${encodeURIComp
     </section>
 
     <footer class="recipe-footer">
-      <p><a href="/recipes">All recipes</a></p>
+      <p><a href="/recipes/">All recipes</a></p>
     </footer>
   </article>
 </BaseLayout>

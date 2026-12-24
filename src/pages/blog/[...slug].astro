@@ -112,7 +112,7 @@ const readingTime = getReadingTime(post.body || '');
             <Series
               items={post.data.tags.map((text) => ({
                 text,
-                href: `/blog?tag=${encodeURIComponent(text)}`,
+                href: `/blog/?tag=${encodeURIComponent(text)}`,
               }))}
             /></>
         )}.
@@ -150,8 +150,8 @@ const readingTime = getReadingTime(post.body || '');
 
     <footer class="post-footer">
       {(prev || next) && <nav class="post-navigation" aria-label="Neighbouring posts">
-        {next && <p>Older: <a href={`/blog/${next.id}`}>{next.data.title}</a></p>}
-        {prev && <p>Newer: <a href={`/blog/${prev.id}`}>{prev.data.title}</a></p>}
+        {next && <p>Older: <a href={`/blog/${next.id}/`}>{next.data.title}</a></p>}
+        {prev && <p>Newer: <a href={`/blog/${prev.id}/`}>{prev.data.title}</a></p>}
       </nav>}
 
       {relatedPosts.length > 0 && <section class="related-posts" aria-labelledby="related-title">
@@ -165,7 +165,7 @@ const readingTime = getReadingTime(post.body || '');
             id: related.id,
             title: related.data.title,
             subtitle: related.data.description,
-            href: `/blog/${related.id}`,
+            href: `/blog/${related.id}/`,
             writtenDate: isoDay(related.data.date),
             tags: related.data.tags ?? [],
             hero: heroOf(related),
@@ -173,7 +173,7 @@ const readingTime = getReadingTime(post.body || '');
         />
       </section>}
 
-      <p class="back-link"><a href="/blog">All posts</a></p>
+      <p class="back-link"><a href="/blog/">All posts</a></p>
     </footer>
   </article>
 </BaseLayout>

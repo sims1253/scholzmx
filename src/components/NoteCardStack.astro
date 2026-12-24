@@ -45,7 +45,7 @@ interface Props {
   // "thumb" tapes a small photo to the card's corner; "strip" runs it across the top
   media?: 'strip' | 'thumb';
   headingLevel?: 2 | 3 | 4; // Card title level, so cards nest under a section heading
-  tagBase?: string; // Index page that filters by tag, e.g. "/recipes"
+  tagBase?: string; // Index page that filters by tag, e.g. "/recipes/"
   material?: 'paper' | 'recipe'; // What the sheets are: writing paper, or recipe cards
 }
 
@@ -58,7 +58,7 @@ const {
   aspectRatio = '8/3',
   media = 'strip',
   headingLevel = 2,
-  tagBase = '/blog',
+  tagBase = '/blog/',
   material = 'paper',
 } = Astro.props;
 

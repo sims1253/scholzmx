@@ -37,13 +37,13 @@ const tags = [...new Set(recipes.flatMap((recipe) => recipe.data.tags ?? []))].s
       media="thumb"
       material="recipe"
       headingLevel={showTabs ? 3 : 2}
-      tagBase="/recipes"
+      tagBase="/recipes/"
       items={recipes.map((recipe) => ({
         id: recipe.id,
         title: recipe.data.title,
         subtitle: recipe.data.description,
         meta: [recipe.data.servings, recipe.data.time].filter(Boolean).join(' · '),
-        href: `/recipes/${recipe.id}`,
+        href: `/recipes/${recipe.id}/`,
         tags: recipe.data.tags ?? [],
         tab: showTabs ? initialOf(recipe) : undefined,
         hero: recipe.data.heroImage

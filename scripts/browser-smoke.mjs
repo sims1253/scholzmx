@@ -377,6 +377,40 @@ try {
   assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
   await page.reload({ waitUntil: 'networkidle0' });
   assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
+
+  // Resting on a link prepares its page before the click, and a candle lit in between is lit
+  // there too.
+  {
+    const context = await browser.createBrowserContext();
+    const visit = await context.newPage();
+    await visit.setViewport({ width: 1280, height: 900 });
+    await visit.goto(baseURL, { waitUntil: 'networkidle0' });
+    const themeOf = () => visit.$eval('html', (element) => element.dataset.theme);
+    const link = '.nav-link[href="/blog/"]';
+    await visit.hover(link);
+    // Listening to Chrome's Preload events would turn prerendering off, so give it time.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const before = await themeOf();
+    // Pressed from the keyboard, so that the pointer stays on the link.
+    await visit.focus('#nav-theme-toggle');
+    await visit.keyboard.press('Enter');
+    await visit.waitForFunction(
+      (before) => document.documentElement.dataset.theme !== before,
+      {},
+      before
+    );
+    const chosen = await themeOf();
+    // The cross-fade lies over the page and takes no clicks.
+    await visit.evaluate(() => document.activeViewTransition?.finished.then(() => null));
+    await Promise.all([visit.waitForNavigation({ waitUntil: 'load' }), visit.click(link)]);
+    assert.ok(
+      await visit.evaluate(() => performance.getEntriesByType('navigation')[0].activationStart > 0),
+      'Resting on a link should prepare its page'
+    );
+    assert.equal(await themeOf(), chosen, 'A prepared page should open in the light last chosen');
+    await context.close();
+  }
+
   await page.click('.image-frame.clickable');
   assert.equal(
     await page.$eval('.image-frame.clickable', (element) => element.getAttribute('aria-pressed')),

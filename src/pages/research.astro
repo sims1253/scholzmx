@@ -113,7 +113,11 @@ const linkLabel = (kind: string) => (kind === 'pdf' || kind === 'doi' ? kind.toU
     color: var(--color-text-primary);
   }
 
+  /* The same annotating italic as the heading line, so the page needs no italic of ET Book. */
   .pub-venue {
+    --baseline-drop: var(--baseline-drop-personal);
+
+    font-family: var(--font-body-personal);
     font-size: var(--text-sm);
     font-style: italic;
     color: var(--color-text-muted);
