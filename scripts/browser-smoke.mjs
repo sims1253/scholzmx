@@ -545,18 +545,6 @@ try {
       assert.ok(opened.steps, `The step list must show at ${width}px`);
     }
   }
-  await page.setViewport({ width: 1440, height: 844 });
-  await page.goto(`${baseURL}/recipes/pour-over-coffee/`, { waitUntil: 'networkidle0' });
-  const coffee = await page.$eval('[data-recipe-card]', (card) => ({
-    view: card.dataset.view,
-    tableWidth: card.querySelector('.rc-table').getBoundingClientRect().width,
-    wrapWidth: card.querySelector('.rc-table-wrap').getBoundingClientRect().width,
-  }));
-  assert.equal(coffee.view, 'table');
-  assert.ok(
-    coffee.wrapWidth - coffee.tableWidth <= 2,
-    `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
-  );
   // Margin notes stand in the right margin: clear of the text, inside the window, and wide
   // enough to read. The posts that have some are rendered by Quarto, which a local build
   // may lack, so a plain post is given one.
@@ -591,6 +579,18 @@ try {
       }
     }
   }
+  await page.setViewport({ width: 1440, height: 844 });
+  await page.goto(`${baseURL}/recipes/pour-over-coffee/`, { waitUntil: 'networkidle0' });
+  const coffee = await page.$eval('[data-recipe-card]', (card) => ({
+    view: card.dataset.view,
+    tableWidth: card.querySelector('.rc-table').getBoundingClientRect().width,
+    wrapWidth: card.querySelector('.rc-table-wrap').getBoundingClientRect().width,
+  }));
+  assert.equal(coffee.view, 'table');
+  assert.ok(
+    coffee.wrapWidth - coffee.tableWidth <= 2,
+    `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
+  );
   // Force lazy images to load before checking their decoded dimensions.
   await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
   await page.$$eval('img', async (images) => {
