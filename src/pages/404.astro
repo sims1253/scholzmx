@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Niche from '../components/Niche.astro';
+import PixelGrotto from '../components/PixelGrotto.astro';
 ---
 
 <BaseLayout
@@ -15,11 +15,11 @@ import Niche from '../components/Niche.astro';
       This page has wandered off the path. It may have been moved, renamed, or never existed.
     </p>
     <p class="way-back">
-      The way back leads <a href="/">home</a>, or to the <a href="/blog">blog</a>.
+      The way back leads <a href="/">home</a>, or to the <a href="/blog/">blog</a>.
     </p>
-    {/* An empty niche: whatever was kept here is gone, and the candle is out. */}
-    <div class="empty-niche">
-      <Niche kind="bare" href="/" name="Back home" caption="this niche is empty" />
+    <div class="fireside">
+      <p>Or stay by the fire until it gets light.</p>
+      <PixelGrotto />
     </div>
   </section>
 </BaseLayout>
@@ -34,8 +34,7 @@ import Niche from '../components/Niche.astro';
     margin-top: var(--space-lg);
   }
 
-  .empty-niche {
-    width: 11rem;
+  .fireside {
     margin-top: var(--space-xl);
   }
 </style>

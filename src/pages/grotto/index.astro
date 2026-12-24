@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PixelGrotto from '../../components/PixelGrotto.astro';
+---
+
+<BaseLayout
+  title="By the fire"
+  description="The grotto in pixels: a fire, a sleeping cat, and the lake outside at whatever hour it is where you are."
+  image="/grotto/still.png"
+  tone="personal"
+  layout="wide"
+>
+  <div class="fireside">
+    <header class="page-header">
+      <h1 class="page-title">By the fire</h1>
+      <p class="page-lede">
+        You found the back of the grotto. Sit down for a while; the cat won't mind.
+      </p>
+    </header>
+    <PixelGrotto controls />
+  </div>
+</BaseLayout>
+
+<style>
+  /* As large as the window shows whole, in steps of the drawing's own size (see
+     PixelGrotto), with the title standing on the picture's left edge. */
+  .fireside {
+    width: min(
+      100%,
+      max(320px, round(down, min(100vw - 3rem, (100vh - 17rem) * 16 / 9, 1280px), 320px))
+    );
+    margin-inline: auto;
+  }
+
+  @media (max-width: 40rem) {
+    .fireside {
+      width: auto;
+    }
+  }
+</style>

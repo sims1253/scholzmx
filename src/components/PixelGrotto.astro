@@ -1,0 +1,172 @@
+---
+/**
+ * The grotto in pixels, seen from beside its fire (drawn by src/lib/pixel/grotto.ts): the
+ * sky keeps the visitor's hour and the plants keep the season. With `controls`, the visitor
+ * can choose both and listen to the fire. Without scripts it is a still picture.
+ */
+import { WIDTH, HEIGHT } from '../lib/pixel/grotto.ts';
+
+interface Props {
+  controls?: boolean;
+}
+
+const { controls = false } = Astro.props;
+const choices = [
+  {
+    name: 'grotto-hour',
+    legend: 'Outside it is',
+    options: ['now', 'dawn', 'day', 'dusk', 'night'],
+  },
+  {
+    name: 'grotto-season',
+    legend: 'and the season is',
+    options: ['now', 'spring', 'summer', 'autumn', 'winter'],
+  },
+];
+---
+
+<div class="pixel-grotto">
+  <div
+    class="scene"
+    role="img"
+    aria-label="Pixel art: a cave with a small fire, a ginger cat asleep beside it, and a stool with books and a steaming mug. Through the vines at its mouth are a lake, a wood and hills."
+  >
+    <noscript><img src="/grotto/still.png" width={WIDTH} height={HEIGHT} alt="" /></noscript>
+    <canvas width={WIDTH} height={HEIGHT}></canvas>
+  </div>
+  {controls && <div class="controls">
+    {choices.map(({ name, legend, options }) => <fieldset>
+      <legend>{legend}</legend>
+      {options.map((option, index) => <label>
+        <input type="radio" name={name} value={option} checked={index === 0} />
+        <span>{option === 'now' ? 'as it is' : option}</span>
+      </label>)}
+    </fieldset>)}
+    <button type="button" class="listen" aria-pressed="false">Listen to the fire</button>
+  </div>}
+</div>
+
+<style>
+  .pixel-grotto {
+    container-type: inline-size;
+  }
+
+  /* Whole multiples of the drawing's own size keep every pixel the same width. A phone's
+     finer screen can show half steps cleanly. */
+  .scene {
+    --step: 320px;
+
+    position: relative;
+    width: 100%;
+    width: max(min(100%, 320px), round(down, 100cqi, var(--step)));
+    aspect-ratio: 16 / 9;
+    background: #18141d;
+    box-shadow: 0 14px 30px -18px rgb(4 3 2 / 0.6);
+  }
+
+  @media (min-resolution: 2dppx) {
+    .scene {
+      --step: 160px;
+    }
+  }
+
+  .scene :is(img, canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+    image-rendering: pixelated;
+  }
+
+  .controls {
+    display: none;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-lg);
+    align-items: baseline;
+    margin-top: var(--space-md);
+    font-family: var(--font-heading);
+    color: var(--color-text-secondary);
+  }
+
+  .is-live .controls {
+    display: flex;
+  }
+
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    float: left;
+    margin-right: 0.35em;
+    padding: 0;
+    font-style: italic;
+  }
+
+  label {
+    position: relative;
+    padding: 0.35em 0.45em;
+    cursor: pointer;
+  }
+
+  /* The radio covers its word, unseen, so the word is the target */
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  label span {
+    text-decoration: underline transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+
+  label:hover span {
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+
+  input:checked + span {
+    color: var(--color-text-primary);
+    text-decoration-color: var(--color-tansy, currentColor);
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  .listen {
+    padding: 0.35em 0.8em;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .listen:hover,
+  .listen[aria-pressed='true'] {
+    color: var(--color-text-primary);
+  }
+
+  .listen[aria-pressed='true'] {
+    box-shadow: inset 0 -3px var(--color-tansy, currentColor);
+  }
+</style>
+
+<script>
+  import '../scripts/pixel-grotto.ts';
+</script>

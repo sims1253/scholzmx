@@ -557,6 +557,39 @@ try {
     coffee.wrapWidth - coffee.tableWidth <= 2,
     `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
   );
+  // The pixel grotto draws itself, follows the choices under it and holds still for people
+  // who ask for less motion; the footer's lantern leads to it.
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const sceneShot = async () => (await page.$('.pixel-grotto canvas')).screenshot();
+  const motion = (value) => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }]);
+  await motion('no-preference');
+  await page.goto(baseURL, { waitUntil: 'networkidle0' });
+  assert.ok(await page.$('.lantern-spot[href="/grotto/"]'), 'The lantern should lead to the fire');
+  // The cats come when called, leave on Escape, and are asleep without motion.
+  await page.click('.herder-button');
+  await page.waitForSelector('.cat-herd .basket');
+  assert.equal((await page.$$('.cat-herd .cat')).length, 5);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$('.cat-herd'), null, 'Escape should send the cats home');
+  await motion('reduce');
+  await page.click('.herder-button');
+  await page.waitForSelector('.cat-herd .cat');
+  assert.equal(await page.$('.cat-herd .basket'), null, 'Sleeping cats need no herding');
+  await page.goto(`${baseURL}/grotto/`, { waitUntil: 'networkidle0' });
+  await page.click('.pixel-grotto input[value="summer"]');
+  await page.click('.pixel-grotto input[value="day"]');
+  await page.waitForSelector('.pixel-grotto[data-scene="day summer"]');
+  await wait(500);
+  const summer = await sceneShot();
+  await wait(500);
+  assert.deepEqual(await sceneShot(), summer, 'The scene should hold still without motion');
+  await page.click('.pixel-grotto input[value="winter"]');
+  await wait(500);
+  const winter = await sceneShot();
+  assert.notDeepEqual(winter, summer, 'Winter should look different from summer');
+  await motion('no-preference');
+  await wait(700);
+  assert.notDeepEqual(await sceneShot(), winter, 'The fire should burn');
   // Force lazy images to load before checking their decoded dimensions.
   await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
   await page.$$eval('img', async (images) => {
