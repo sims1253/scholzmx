@@ -591,15 +591,38 @@ try {
       );
     }
   }
-  const lit = await page.$eval('html', (element) => element.dataset.theme);
-  await page.click('#nav-theme-toggle');
-  await page.waitForFunction(
-    (lit) => {
-      const { theme, candle } = document.documentElement.dataset;
-      return theme !== lit && !candle;
-    },
-    {},
-    lit
+  // Changes the light, and reports whether it spread and what was left once it had.
+  const changeLight = () =>
+    page.evaluate(async () => {
+      const root = document.documentElement;
+      const before = root.dataset.theme;
+      document.getElementById('nav-theme-toggle').click();
+      const marked = 'candle' in root.dataset;
+      await document.activeViewTransition?.ready;
+      const spread = document
+        .getAnimations()
+        .some(({ animationName }) => animationName === 'candle-reach');
+      await document.activeViewTransition?.finished;
+      await new Promise((resolve) => setTimeout(resolve));
+      const turned = root.dataset.theme !== before;
+      return { marked, spread, turned, cleared: !('candle' in root.dataset) };
+    });
+  const preferMotion = (value) =>
+    page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }]);
+  await preferMotion('no-preference');
+  // Once to light the candle and once to blow it out
+  for (const turn of ['first', 'second']) {
+    assert.deepEqual(
+      await changeLight(),
+      { marked: true, spread: true, turned: true, cleared: true },
+      `Changing the light, ${turn} turn`
+    );
+  }
+  await preferMotion('reduce');
+  assert.deepEqual(
+    await changeLight(),
+    { marked: false, spread: false, turned: true, cleared: true },
+    'Without motion the light just changes'
   );
   const socialImage = await page.$eval('meta[property="og:image"]', (element) => element.content);
   assert.equal(new URL(socialImage).origin, site);
