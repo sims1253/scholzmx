@@ -4,6 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ImageFrame from '../../components/ImageFrame.astro';
 import Series from '../../components/Series.astro';
 import NoteCardStack from '../../components/NoteCardStack.astro';
+import ReadingVine from '../../components/ReadingVine.astro';
 import PostContents from '../../components/PostContents.astro';
 import '../../styles/math.css';
 
@@ -144,6 +145,8 @@ const readingTime = getReadingTime(post.body || '');
       >
         <Content />
       </section>
+
+      <ReadingVine seed={post.id} />
     </div>
 
     <aside class="footnotes-area" aria-label="Footnotes"></aside>
@@ -188,6 +191,8 @@ const readingTime = getReadingTime(post.body || '');
   .post-reading {
     position: relative;
     container: post-reading / inline-size;
+    /* The reading vine grows as this box passes through the window. */
+    view-timeline: --post-text block;
   }
 
   /* A section opened from the contents lands with room above its heading, and with more

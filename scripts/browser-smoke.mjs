@@ -569,6 +569,36 @@ try {
   assert.equal(new URL(socialImage).origin, site);
   const imageResponse = await fetch(`${baseURL}${new URL(socialImage).pathname}`);
   assert.equal(imageResponse.status, 200, 'Social image must exist in the build');
+  // The reading vine grows with the text, is in flower at its end, and stays away from
+  // narrow windows and from readers who ask for less motion.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(`${baseURL}/blog/2017/gsoc_postmortem_1/`, { waitUntil: 'networkidle0' });
+  const vineAt = (share) =>
+    page.evaluate(async (share) => {
+      const { top, height } = document.querySelector('.post-reading').getBoundingClientRect();
+      const y = scrollY + top + share * (height - innerHeight);
+      scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const vine = document.querySelector('.reading-vine').getBoundingClientRect();
+      const grown = document.querySelector('.grown').getBoundingClientRect();
+      const flower = document.querySelector('.reading-vine .flower');
+      return {
+        grown: grown.bottom / vine.height,
+        flower: new DOMMatrix(getComputedStyle(flower).transform).a,
+      };
+    }, share);
+  const [early, halfway, end] = [await vineAt(0), await vineAt(0.5), await vineAt(1)];
+  assert.ok(early.grown < 0.1 && early.flower < 0.01, `Vine at the start: ${early.grown}`);
+  assert.ok(Math.abs(halfway.grown - 0.5) < 0.1, `Vine halfway: ${halfway.grown}`);
+  assert.ok(end.grown > 0.99 && end.flower > 0.95, `Vine at the end: ${end.grown}, ${end.flower}`);
+  const vineShown = () =>
+    page.$eval('.reading-vine', (vine) => getComputedStyle(vine).display !== 'none');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  assert.equal(await vineShown(), false, 'No vine without motion');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await page.setViewport({ width: 1100, height: 844 });
+  assert.equal(await vineShown(), false, 'No vine without a free margin');
   for (const path of ['/rss.xml', '/sitemap-index.xml', '/sitemap-0.xml']) {
     assert.equal((await fetch(`${baseURL}${path}`)).status, 200, path);
   }

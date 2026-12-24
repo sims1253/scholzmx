@@ -26,6 +26,7 @@ Built with [Astro](https://astro.build) because it lets me write content in Quar
 - `LightSwitch.astro` - The light switch at the end of the navigation: a candle stub in a jam jar on a nail, and the spider that lives beside it
 - `StackedCard.astro` / `NoteCardStack.astro` - The note cards on the listing pages, with the doodad system (more on that below)
 - `GlossPrint.astro` - The glossy stickers on the project tags, lit by a normal map made from each logo (`node scripts/make-print-reliefs.mjs` after adding or redrawing one)
+- `ReadingVine.astro` - A vine that grows down the window's edge as a post is read, a different one for every post, and flowers at the end of the text; scroll-driven CSS, no script
 - `DropCap.astro` - Those decorative first letters you see in posts
 - `IndexFinder.astro` - Search and tag filtering for the blog and recipe indexes
 - `QuoteOfTheDay.astro` - The homepage quote; every new quote opens another tansy flower
