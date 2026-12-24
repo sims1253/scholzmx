@@ -78,7 +78,8 @@
        repeat the exact same grain. */
     --sc-tooth-at: calc(var(--place-x, 0rem) * 90) calc(var(--place-y, 0rem) * 130);
     --sc-lift: 0px;
-    --sc-turn: var(--rot-c, 0deg);
+    /* A wide card turns less (--sc-steady), so its corners stray no further than others'. */
+    --sc-turn: calc(var(--rot-c, 0deg) * var(--sc-steady, 1));
     /* Moss ink a shade nearer the body ink, so it keeps AA on every tint */
     --sc-moss: color-mix(in srgb, var(--color-moss) 70%, var(--color-ink-dark));
 
@@ -96,12 +97,12 @@
   .sc-card[data-linked]:hover,
   .sc-card[data-linked]:has(.sc-title-link:focus-visible) {
     --sc-lift: 5px;
-    --sc-turn: calc(var(--rot-c, 0deg) * 0.3);
+    --sc-turn: calc(var(--rot-c, 0deg) * var(--sc-steady, 1) * 0.3);
   }
 
   .sc-card[data-linked]:has(.sc-title-link:active) {
     --sc-lift: -1px;
-    --sc-turn: calc(var(--rot-c, 0deg) * 0.7);
+    --sc-turn: calc(var(--rot-c, 0deg) * var(--sc-steady, 1) * 0.7);
 
     transition-duration: 0.08s;
   }
@@ -165,11 +166,13 @@
   }
 
   .sc-card::before {
-    transform: translateY(var(--sc-lift)) rotate(var(--rot-a, -1.2deg)) translate(-3px, 3px);
+    transform: translateY(var(--sc-lift)) rotate(calc(var(--rot-a, -1.2deg) * var(--sc-steady, 1)))
+      translate(-3px, 3px);
   }
 
   .sc-card::after {
-    transform: translateY(var(--sc-lift)) rotate(var(--rot-b, 1deg)) translate(3px, 1px);
+    transform: translateY(var(--sc-lift)) rotate(calc(var(--rot-b, 1deg) * var(--sc-steady, 1)))
+      translate(3px, 1px);
   }
 
   .sc-layer-c,
@@ -180,13 +183,13 @@
   }
 
   .sc-layer-c {
-    transform: translateY(var(--sc-lift)) rotate(calc(var(--rot-a, 0.6deg) * -0.7))
-      translate(2px, 4px);
+    transform: translateY(var(--sc-lift))
+      rotate(calc(var(--rot-a, 0.6deg) * var(--sc-steady, 1) * -0.7)) translate(2px, 4px);
   }
 
   .sc-layer-d {
-    transform: translateY(var(--sc-lift)) rotate(calc(var(--rot-b, 0.6deg) * -1.2))
-      translate(-2px, -2px);
+    transform: translateY(var(--sc-lift))
+      rotate(calc(var(--rot-b, 0.6deg) * var(--sc-steady, 1) * -1.2)) translate(-2px, -2px);
   }
 
   /* Two sheets show one back sheet */
@@ -200,7 +203,8 @@
     border: 0;
     box-shadow: none;
     background: color-mix(in srgb, var(--color-ink-dark) 6%, transparent);
-    transform: translateY(var(--sc-lift)) scale(1.02) rotate(var(--rot-b, 1deg));
+    transform: translateY(var(--sc-lift)) scale(1.02)
+      rotate(calc(var(--rot-b, 1deg) * var(--sc-steady, 1)));
     z-index: -1;
   }
 
@@ -410,7 +414,7 @@
     box-shadow:
       0 1px 2px color-mix(in srgb, var(--color-ink-dark) 14%, transparent),
       0 6px 12px -8px color-mix(in srgb, var(--color-ink-dark) 40%, transparent);
-    transform: rotate(calc(var(--rot-b, 1deg) * 1.6));
+    transform: rotate(calc(var(--rot-b, 1deg) * var(--sc-steady, 1) * 1.6));
   }
 
   .sc-card:has(.nc-thumb) .sc-meta {
@@ -431,7 +435,7 @@
     background: var(--tape-surface), var(--tape-strip);
     opacity: 0.85;
     box-shadow: 0 1px 1px color-mix(in srgb, var(--color-ink-dark) 12%, transparent);
-    transform: translateX(-50%) rotate(calc(var(--rot-a, -1deg) * 2));
+    transform: translateX(-50%) rotate(calc(var(--rot-a, -1deg) * var(--sc-steady, 1) * 2));
   }
 
   .sc-media.nc-thumb img {
@@ -859,7 +863,7 @@
     stroke-width: 1.7;
     stroke-linecap: round;
     filter: drop-shadow(1px 1px 0 color-mix(in srgb, var(--sc-shade) 22%, transparent));
-    transform: rotate(var(--rot-b, 4deg));
+    transform: rotate(calc(var(--rot-b, 4deg) * var(--sc-steady, 1)));
   }
 
   /* ===== Marks: what has happened to the sheet since ===== */

@@ -438,6 +438,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),
@@ -495,6 +499,19 @@ try {
     );
   }
 
+  // Index pages leave no hole at the end: the last row reaches as far as the widest one.
+  for (const path of ['/blog/', '/projects/', '/recipes/', '/research/']) {
+    for (const width of [768, 840, 1024, 1440]) {
+      await page.setViewport({ width, height: 844 });
+      await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
+      const hole = await page.$eval('.nc-grid, .sc-desk', (desk) => {
+        const last = desk.lastElementChild;
+        // Cells, not cards: a card lies a little off its cell.
+        return desk.clientWidth - (last.offsetLeft - desk.offsetLeft + last.offsetWidth);
+      });
+      assert.ok(Math.abs(hole) < 4, `${path} at ${width}px leaves ${hole}px empty at its end`);
+    }
+  }
   // A recipe opens on the table where the table fits, and on the steps elsewhere, without
   // duplicating both views at once. Selecting a table cell reveals its step details, and
   // switching to Steps shows the full list.
