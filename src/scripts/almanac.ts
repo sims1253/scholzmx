@@ -67,3 +67,20 @@ async function turnYear(): Promise<void> {
 
 almanac?.addEventListener('click', () => void turnYear());
 read();
+
+// A page prepared before the click, or kept for the back button, may have missed the year
+// being turned on the page in front of it.
+function catchUp(): void {
+  try {
+    // Storage knows of the later choice; this page's memory only stands in without it.
+    if (sessionStorage.getItem('season')) delete window.grottoSeason;
+  } catch {
+    // Without storage, what this page remembers is all there is.
+  }
+  window.grottoSky?.();
+  read();
+}
+document.addEventListener('prerenderingchange', catchUp);
+addEventListener('pageshow', (event) => {
+  if (event.persisted) catchUp();
+});
