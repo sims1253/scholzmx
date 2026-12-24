@@ -1,5 +1,6 @@
 // Five cats loose along the bottom of the window, and a basket to herd them into. Come at
 // them quickly and they run from the pointer; come slowly and they can be petted.
+// From the keyboard, Enter pets the cat in focus and the arrow keys shoo it.
 import { PixelCanvas } from '../lib/pixel/canvas.ts';
 import { BASKET, CAT_HEIGHT, CAT_POSES, CAT_WIDTH, COATS, HEART } from '../lib/pixel/cats.ts';
 
@@ -59,13 +60,20 @@ export function releaseCats(): () => void {
 
   if (!still) add('basket basket-back', sprite(BASKET.back, BASKET.palette));
   const heart = sprite(HEART.rows, HEART.palette);
-  const cats = Object.values(COATS).map((coat, index, all): Cat => {
+  const cats = Object.entries(COATS).map(([name, coat], index, all): Cat => {
     const sheet = picture(CAT_WIDTH * FRAMES.length, CAT_HEIGHT, (canvas) =>
       FRAMES.forEach((rows, frame) => canvas.sprite(rows, coat, frame * CAT_WIDTH, 0))
     );
     const room = innerWidth - basketWidth - catWidth;
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'cat';
+    element.style.backgroundImage = sheet;
+    const shoo = still ? '' : ', or shoo it with the left and right arrow keys';
+    element.setAttribute('aria-label', `Pet the ${name} cat${shoo}`);
+    layer.append(element);
     return {
-      element: add('cat', sheet),
+      element,
       pace: between(0.035, 0.06),
       mode: 'walk',
       // Without motion they lie spread along the window; otherwise they stroll in from the left
@@ -84,31 +92,38 @@ export function releaseCats(): () => void {
     cat.element.style.backgroundPositionX = `${-frame * catWidth}px`;
     cat.element.style.transform = `translate(${Math.round(cat.x)}px, ${-lift}px) scaleX(${cat.heading})`;
   };
+  let now = 0;
+  const change = (cat: Cat, mode: Mode, lasting: number) => {
+    cat.mode = mode;
+    cat.until = now + lasting;
+  };
   const pet = (cat: Cat) => {
     const love = add('cat-heart', heart);
     love.style.left = `${cat.x + catWidth / 2}px`;
     setTimeout(() => love.remove(), 1400);
+    if (cat.mode !== 'home') change(cat, 'sit', 4000);
   };
 
   const listeners = new AbortController();
   const { signal } = listeners;
   let frameRequest = 0;
   const putAway = () => {
+    // The focus goes back to what let the cats out, not to the top of the page
+    if (layer.contains(document.activeElement)) {
+      document.querySelector<HTMLElement>('.herder-button')?.focus({ preventScroll: true });
+    }
     listeners.abort();
     cancelAnimationFrame(frameRequest);
     layer.remove();
   };
 
+  for (const cat of cats) cat.element.addEventListener('click', () => pet(cat), { signal });
   if (still) {
     note.textContent = 'Five cats, and every one of them asleep.';
-    for (const cat of cats) {
-      show(cat, SLEEP);
-      cat.element.addEventListener('click', () => pet(cat), { signal });
-    }
+    for (const cat of cats) show(cat, SLEEP);
     return putAway;
   }
 
-  let now = 0;
   let escapes = 0;
   const home = () => cats.filter((cat) => cat.mode === 'home');
   const count = () => {
@@ -119,11 +134,6 @@ export function releaseCats(): () => void {
         : inside === 0
           ? 'Five cats are out. Chase them into the basket.'
           : `${inside} of ${cats.length} in the basket`;
-  };
-
-  const change = (cat: Cat, mode: Mode, lasting: number) => {
-    cat.mode = mode;
-    cat.until = now + lasting;
   };
 
   const settle = (cat: Cat) => {
@@ -165,13 +175,19 @@ export function releaseCats(): () => void {
   addEventListener(
     'pointerdown',
     ({ clientX, clientY, target }) => {
-      const petted = cats.find((cat) => cat.element === target);
-      if (!petted) return scare(clientX, clientY);
-      pet(petted);
-      if (petted.mode !== 'home') change(petted, 'sit', 4000);
+      // A press on a cat is a pat, not a fright
+      if (!cats.some((cat) => cat.element === target)) scare(clientX, clientY);
     },
     { passive: true, signal }
   );
+  layer.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const cat = cats.find(({ element }) => element === event.target);
+    if (!cat || cat.mode === 'home') return;
+    event.preventDefault();
+    cat.heading = event.key === 'ArrowLeft' ? -1 : 1;
+    change(cat, 'flee', 700);
+  });
 
   const decide = (cat: Cat) => {
     const roll = Math.random();

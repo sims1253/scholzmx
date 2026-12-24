@@ -17,10 +17,20 @@ if (phrase) {
     putAway?.();
     putAway = undefined;
     if (!out) return;
-    const { releaseCats } = await import('./cat-herd.ts');
-    // Changed their mind while the cats were on their way
-    if (asked && !putAway) putAway = releaseCats();
+    try {
+      const { releaseCats } = await import('./cat-herd.ts');
+      // Unless they changed their mind while the cats were on their way
+      if (asked && !putAway) putAway = releaseCats();
+    } catch {
+      // The cats could not be fetched, so none are out, and the button says so.
+      asked = false;
+      button.setAttribute('aria-pressed', 'false');
+    }
   };
+  // Asked for less motion while they are out, the cats lie down; and the other way round.
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if (asked) void set(true);
+  });
   button.addEventListener('click', () => void set(!asked));
   document.addEventListener('keydown', ({ key }) => {
     if (key === 'Escape' && asked) void set(false);

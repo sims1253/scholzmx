@@ -569,11 +569,29 @@ try {
   await page.click('.herder-button');
   await page.waitForSelector('.cat-herd .basket');
   assert.equal((await page.$$('.cat-herd .cat')).length, 5);
+  // By keyboard, Enter pets the cat in focus and the arrow keys shoo it into the basket.
+  await page.focus('.cat-herd .cat');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.cat-heart');
+  const note = () => page.$eval('.cat-note', (element) => element.textContent);
+  for (let presses = 0; presses < 60 && !(await note()).startsWith('1 of 5'); presses++) {
+    await page.keyboard.press('ArrowRight');
+    await wait(200);
+  }
+  assert.match(await note(), /^1 of 5/, 'The arrow keys should herd a cat');
   await page.keyboard.press('Escape');
   assert.equal(await page.$('.cat-herd'), null, 'Escape should send the cats home');
-  await motion('reduce');
+  assert.ok(
+    await page.evaluate(() => document.activeElement.matches('.herder-button')),
+    'The focus should return to the button'
+  );
+  // Asking for less motion while they are out puts them to sleep.
   await page.click('.herder-button');
-  await page.waitForSelector('.cat-herd .cat');
+  await page.waitForSelector('.cat-herd .basket');
+  await motion('reduce');
+  await page.waitForFunction(() =>
+    document.querySelector('.cat-note')?.textContent.includes('asleep')
+  );
   assert.equal(await page.$('.cat-herd .basket'), null, 'Sleeping cats need no herding');
   await page.goto(`${baseURL}/grotto/`, { waitUntil: 'networkidle0' });
   await page.click('.pixel-grotto input[value="summer"]');

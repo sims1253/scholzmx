@@ -46,6 +46,7 @@ function init(figure: HTMLElement): void {
 
   let hearth: Hearth | undefined;
   let shown = '';
+  let scene = { sky: skyNow(), season: seasonNow() };
   const setScene = () => {
     const hour = chosen('grotto-hour');
     const year = chosen('grotto-season');
@@ -54,6 +55,7 @@ function init(figure: HTMLElement): void {
     const season = isSeason(year) ? year : seasonNow();
     if (shown === `${sky} ${season}`) return;
     shown = `${sky} ${season}`;
+    scene = { sky, season };
     figure.dataset.scene = shown;
     send({ scene: { sky, season, moon: moonNow() } });
     hearth?.setScene(sky, season);
@@ -88,8 +90,7 @@ function init(figure: HTMLElement): void {
   listen?.addEventListener('click', () => {
     if (!hearth) {
       hearth = createHearth(new AudioContext());
-      const [sky, season] = shown.split(' ');
-      if (isSeason(season)) hearth.setScene(sky === 'night' ? 'night' : 'day', season);
+      hearth.setScene(scene.sky, scene.season);
     }
     const on = listen.getAttribute('aria-pressed') !== 'true';
     listen.setAttribute('aria-pressed', String(on));
