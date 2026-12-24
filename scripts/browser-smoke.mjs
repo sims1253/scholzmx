@@ -382,6 +382,9 @@ try {
       ['2026-10-01T12:00', 'America/New_York', 'autumn'],
       ['2026-12-24T12:00', 'Europe/Berlin', 'winter'],
       ['2026-12-24T12:00', 'Australia/Sydney', 'summer'],
+      ['2026-12-24T12:00', 'Pacific/Chatham', 'summer'],
+      ['2026-12-24T12:00', 'America/Punta_Arenas', 'summer'],
+      ['2026-12-24T12:00', 'America/Argentina/Ushuaia', 'summer'],
     ].map(async ([date, zone, season]) => {
       const context = await browser.createBrowserContext();
       const visit = await context.newPage();
