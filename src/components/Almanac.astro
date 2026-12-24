@@ -1,0 +1,75 @@
+---
+/**
+ * The almanac at the foot of every page: the season in the grotto and tonight's moon, in
+ * one line. Pressing it turns the year to the next season, for the rest of the visit.
+ *
+ * The visitor's clock knows both, so src/scripts/almanac.ts writes the line. Until then,
+ * and without JavaScript, it only keeps its place.
+ */
+---
+
+<button class="almanac" id="almanac" type="button" title="Turn the year">
+  <svg viewBox="-10 -10 20 20" aria-hidden="true">
+    <circle class="disc" r="8"></circle>
+    <path class="lit" data-moon d=""></path>
+  </svg>
+  <span data-reading aria-live="polite">Summer, under a waxing moon</span>
+</button>
+
+<script>
+  import '../scripts/almanac';
+</script>
+
+<style>
+  .almanac {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0.15rem 0;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    font: inherit;
+    font-style: italic;
+    color: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    visibility: hidden;
+  }
+
+  .almanac[data-read] {
+    visibility: visible;
+  }
+
+  .almanac:hover {
+    color: var(--color-link-hover);
+  }
+
+  .almanac:focus-visible {
+    outline: 2px solid var(--color-walnut);
+    outline-offset: 2px;
+  }
+
+  svg {
+    align-self: center;
+    width: 1.1em;
+    height: 1.1em;
+  }
+
+  .disc {
+    fill: color-mix(in srgb, currentcolor 22%, transparent);
+    stroke: currentcolor;
+    stroke-width: 1.2;
+  }
+
+  .lit {
+    fill: var(--by-day, #fffdf2) var(--by-torch, #f0e3bd);
+  }
+
+  @media print {
+    .almanac {
+      display: none;
+    }
+  }
+</style>

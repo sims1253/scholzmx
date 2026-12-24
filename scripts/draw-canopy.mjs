@@ -8,6 +8,10 @@
 // its alpha matters, CSS supplies the colour. Where each plane hangs, where it is hinged
 // and where it sits in the packed file goes to src/data/canopy.json.
 //
+// The vine is drawn once for each season (canopy.svg is summer's). A season only decides
+// what hangs at each leaf's place, so all four sheets have the same layout and share
+// src/data/canopy.json, and a page downloads just the one in season.
+//
 // The drawing is seeded, so rerunning it reproduces the committed files.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { format, resolveConfig } from 'prettier';
@@ -149,8 +153,76 @@ function box() {
   return b;
 }
 
+// Five round petals with light between them: a vine in blossom.
+function blossom(x, y, size) {
+  const petal = `<ellipse cx="0" cy="${f(-size * 0.55)}" rx="${f(size * 0.3)}" ry="${f(size * 0.42)}"/>`;
+  const petals = [0, 72, 144, 216, 288].map((a) =>
+    petal.replace('/>', ` transform="rotate(${a})"/>`)
+  );
+  return `<g transform="translate(${f(x)},${f(y)})">${petals.join('')}</g>`;
+}
+
+// What a leaf leaves behind in winter: its shoot, forked, reaching the way the leaf hung.
+function bareTwig({ x, y, size, radians }, rand) {
+  const line = (x0, y0, angle, length, width) => {
+    const x1 = x0 + Math.sin(angle) * length;
+    const y1 = y0 - Math.cos(angle) * length;
+    const bend = (rand() - 0.5) * length * 0.3;
+    const mx = (x0 + x1) / 2 + Math.cos(angle) * bend;
+    const my = (y0 + y1) / 2 + Math.sin(angle) * bend;
+    return {
+      at: [x1, y1],
+      d: `<path d="M${f(x0)},${f(y0)} Q${f(mx)},${f(my)} ${f(x1)},${f(y1)}" fill="none" stroke="#000" stroke-width="${f(width)}" stroke-linecap="round"/>`,
+    };
+  };
+  const first = line(x, y, radians, size * (0.45 + rand() * 0.2), size * 0.07);
+  const side = rand() < 0.5 ? -1 : 1;
+  const on = line(...first.at, radians + side * 0.3, size * (0.35 + rand() * 0.2), size * 0.05);
+  const off = line(...first.at, radians - side * 0.75, size * (0.3 + rand() * 0.2), size * 0.042);
+  // A bud closes each shoot.
+  const bud = `<circle cx="${f(on.at[0])}" cy="${f(on.at[1])}" r="${f(size * 0.045)}"/>`;
+  return first.d + on.d + off.d + bud;
+}
+
+// What hangs at a leaf's place in each season. A leaf comes with its drawing, the point
+// on the vine it grows from (x, y), the end of its stalk (sx, sy), its size and its
+// angle. Every season draws within the leaf's own bounds, and rolls its own dice.
+const smaller = ({ sx, sy, drawn }, scale) =>
+  `<g transform="translate(${f(sx)},${f(sy)}) scale(${f(scale * 100) / 100}) translate(${f(-sx)},${f(-sy)})">${drawn}</g>`;
+const seasons = {
+  summer: { file: 'canopy.svg', hang: (leaf) => leaf.drawn },
+  autumn: {
+    file: 'canopy-autumn.svg',
+    // A good third have come down; their bare shoots stay.
+    hang: (leaf, rand) => (rand() < 0.62 ? leaf.drawn : bareTwig(leaf, rand)),
+  },
+  winter: {
+    file: 'canopy-winter.svg',
+    // One leaf in twelve holds on.
+    hang: (leaf, rand) => (rand() < 0.08 ? smaller(leaf, 0.7) : bareTwig(leaf, rand)),
+  },
+  spring: {
+    file: 'canopy-spring.svg',
+    // Young leaves, not all of them out yet, and the vine in blossom.
+    hang: (leaf, rand) => {
+      const young = rand() < 0.7 ? smaller(leaf, 0.5 + rand() * 0.2) : '';
+      const flowers = [0.15, 0.5].map((along, i) => {
+        if (rand() < 0.3) return '';
+        const away = leaf.size * along;
+        const spread = leaf.size * 0.22 * (i ? 1 : -1);
+        return blossom(
+          leaf.x + Math.sin(leaf.radians) * away + spread,
+          leaf.y - Math.cos(leaf.radians) * away,
+          leaf.size * (0.18 + rand() * 0.08)
+        );
+      });
+      return young + flowers.join('');
+    },
+  },
+};
+
 // A vine enters from the top edge and wanders across the canopy.
-function vine(rand, opts, depth) {
+function vine(rand, opts, depth, hang) {
   const { startX, droop, span, leafCount, leafSize, kinds } = opts;
   const { crisp, points } = depth;
   const p0 = [startX, -40];
@@ -210,7 +282,7 @@ function vine(rand, opts, depth) {
     const centre = [sx + Math.sin(radians) * reach, sy - Math.cos(radians) * reach];
     const radius = size * (crisp ? 0.86 : 0.78);
     bounds.add(...centre, radius);
-    parts.push(...drawn);
+    parts.push(hang({ x, y, sx, sy, size, radians, drawn: drawn.join('') }));
     if (crisp && rand() < 0.2) {
       parts.push(curl(x, y, rand));
       bounds.add(x, y + 60, 75);
@@ -380,88 +452,93 @@ const depths = [
 // between masks. Each plane spans the stage horizontally so only three compositor layers
 // animate on any viewport.
 const GAP = 6;
-const cells = [];
-const layout = depths.map((depth) => {
-  const rand = rng(depth.seed);
-  grain = depth.crisp ? 10 : 1;
-  const pad = depth.blur * 3 + 4;
-  const drawn = depth.vines.map((v) => vine(rand, v, depth));
-  const bounds = box();
-  for (const v of drawn) {
-    bounds.add(v.bounds.x0, v.bounds.y0);
-    bounds.add(v.bounds.x1, v.bounds.y1);
-  }
-  // Clamp horizontally to the stage (+ blur pad) so off-stage tails do not bloat the SVG.
-  const x = Math.max(STAGE.x - Math.ceil(pad), Math.floor(bounds.x0 - pad));
-  const x1 = Math.min(STAGE.x + STAGE.w + Math.ceil(pad), Math.ceil(bounds.x1 + pad));
-  const y = Math.floor(bounds.y0 - pad);
-  const made = {
-    depth,
-    body: drawn.map((v) => v.body).join(''),
-    x,
-    y,
-    w: x1 - x,
-    h: Math.ceil(bounds.y1 + pad) - y,
-  };
-  cells.push(made);
-  return {
-    name: depth.name,
-    cell: made,
-    hinge: [STAGE.x + STAGE.w * depth.hingeX, -40],
-    period: depth.period,
-    phase: depth.phase,
-  };
-});
+function drawSheet(season) {
+  const cells = [];
+  const layout = depths.map((depth) => {
+    const rand = rng(depth.seed);
+    // The season's own dice, so that it cannot move a leaf's place.
+    const dice = rng(depth.seed + 1);
+    grain = depth.crisp ? 10 : 1;
+    const pad = depth.blur * 3 + 4;
+    const drawn = depth.vines.map((v) => vine(rand, v, depth, (leaf) => season.hang(leaf, dice)));
+    const bounds = box();
+    for (const v of drawn) {
+      bounds.add(v.bounds.x0, v.bounds.y0);
+      bounds.add(v.bounds.x1, v.bounds.y1);
+    }
+    // Clamp horizontally to the stage (+ blur pad) so off-stage tails do not bloat the SVG.
+    const x = Math.max(STAGE.x - Math.ceil(pad), Math.floor(bounds.x0 - pad));
+    const x1 = Math.min(STAGE.x + STAGE.w + Math.ceil(pad), Math.ceil(bounds.x1 + pad));
+    const y = Math.floor(bounds.y0 - pad);
+    const made = {
+      depth,
+      body: drawn.map((v) => v.body).join(''),
+      x,
+      y,
+      w: x1 - x,
+      h: Math.ceil(bounds.y1 + pad) - y,
+    };
+    cells.push(made);
+    return {
+      name: depth.name,
+      cell: made,
+      hinge: [STAGE.x + STAGE.w * depth.hingeX, -40],
+      period: depth.period,
+      phase: depth.phase,
+    };
+  });
 
-let sheetW = 0;
-let sheetH = 0;
-{
-  let y = 0;
-  for (const c of cells) {
-    c.sx = 0;
-    c.sy = y;
-    y += c.h + GAP;
-    sheetW = Math.max(sheetW, c.w);
-    sheetH = Math.max(sheetH, c.sy + c.h);
+  let sheetW = 0;
+  let sheetH = 0;
+  {
+    let y = 0;
+    for (const c of cells) {
+      c.sx = 0;
+      c.sy = y;
+      y += c.h + GAP;
+      sheetW = Math.max(sheetW, c.w);
+      sheetH = Math.max(sheetH, c.sy + c.h);
+    }
   }
+
+  // Bake the canopy's downward fade (#000 28% -> transparent 96% of STAGE.h) right into
+  // the SVG mask, so CSS applies one mask per plane with no mask-composite pass.
+  const FADE_START = Math.round(STAGE.h * 0.28);
+  const FADE_END = Math.round(STAGE.h * 0.96);
+  const fadeDefs =
+    `<linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="0" y1="${FADE_START}" x2="0" y2="${FADE_END}">` +
+    `<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>` +
+    `<mask id="fm" maskUnits="userSpaceOnUse" x="-1400" y="-400" width="4800" height="${FADE_END + 600}">` +
+    `<rect x="-1400" y="-400" width="4800" height="${FADE_START + 400}" fill="#fff"/>` +
+    `<rect x="-1400" y="${FADE_START}" width="4800" height="${FADE_END - FADE_START}" fill="url(#fg)"/></mask>`;
+
+  const filters = depths
+    .map(
+      (d) =>
+        `<filter id="${d.name}" x="-5%" y="-25%" width="110%" height="150%"><feGaussianBlur stdDeviation="${d.blur}"/></filter>`
+    )
+    .join('');
+  const clips = cells
+    .map(
+      (c, i) =>
+        `<clipPath id="c${i}"><rect x="${c.sx}" y="${c.sy}" width="${c.w}" height="${c.h}"/></clipPath>`
+    )
+    .join('');
+  const groups = cells
+    .map((c, i) => {
+      const fadeAttr = c.y + c.h > FADE_START ? ' mask="url(#fm)"' : '';
+      return `<g clip-path="url(#c${i})"><g transform="translate(${c.sx - c.x},${c.sy - c.y})"><g${fadeAttr}><g filter="url(#${c.depth.name})" opacity="${c.depth.opacity}">${c.body}</g></g></g></g>`;
+    })
+    .join('');
+  const sheet = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheetW} ${sheetH}" width="${sheetW}" height="${sheetH}" preserveAspectRatio="none"><defs>${fadeDefs}${filters}${clips}</defs>${groups}</svg>\n`;
+  return { sheet, sheetW, sheetH, cells, layout };
 }
-
-// Bake the canopy's downward fade (#000 28% -> transparent 96% of STAGE.h) right into
-// the SVG mask, so CSS applies one mask per plane with no mask-composite pass.
-const FADE_START = Math.round(STAGE.h * 0.28);
-const FADE_END = Math.round(STAGE.h * 0.96);
-const fadeDefs =
-  `<linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="0" y1="${FADE_START}" x2="0" y2="${FADE_END}">` +
-  `<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>` +
-  `<mask id="fm" maskUnits="userSpaceOnUse" x="-1400" y="-400" width="4800" height="${FADE_END + 600}">` +
-  `<rect x="-1400" y="-400" width="4800" height="${FADE_START + 400}" fill="#fff"/>` +
-  `<rect x="-1400" y="${FADE_START}" width="4800" height="${FADE_END - FADE_START}" fill="url(#fg)"/></mask>`;
-
-const filters = depths
-  .map(
-    (d) =>
-      `<filter id="${d.name}" x="-5%" y="-25%" width="110%" height="150%"><feGaussianBlur stdDeviation="${d.blur}"/></filter>`
-  )
-  .join('');
-const clips = cells
-  .map(
-    (c, i) =>
-      `<clipPath id="c${i}"><rect x="${c.sx}" y="${c.sy}" width="${c.w}" height="${c.h}"/></clipPath>`
-  )
-  .join('');
-const groups = cells
-  .map((c, i) => {
-    const fadeAttr = c.y + c.h > FADE_START ? ' mask="url(#fm)"' : '';
-    return `<g clip-path="url(#c${i})"><g transform="translate(${c.sx - c.x},${c.sy - c.y})"><g${fadeAttr}><g filter="url(#${c.depth.name})" opacity="${c.depth.opacity}">${c.body}</g></g></g></g>`;
-  })
-  .join('');
-const sheet = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheetW} ${sheetH}" width="${sheetW}" height="${sheetH}" preserveAspectRatio="none"><defs>${fadeDefs}${filters}${clips}</defs>${groups}</svg>\n`;
 
 // Everything the component needs to hang a depth plane, as percentages: its box on the
 // stage, its hinge within that box, and the CSS mask size and position that select its
 // strip of the sheet.
 const pc = (n) => Math.round(n * 1e4) / 100;
-function hang(plane, frame) {
+function place(plane, frame, { sheetW, sheetH }) {
   const c = plane.cell;
   return {
     box: [
@@ -482,23 +559,21 @@ function hang(plane, frame) {
   };
 }
 
-const manifest = {
-  stage: { ratio: `${STAGE.w} / ${STAGE.h}` },
-  depths: layout.map((plane) => ({
-    name: plane.name,
-    ...hang(plane, STAGE),
-  })),
-};
-
 mkdirSync('public/grotto', { recursive: true });
-writeFileSync('public/grotto/canopy.svg', sheet);
+const manifests = Object.entries(seasons).map(([name, season]) => {
+  const drawn = drawSheet(season);
+  writeFileSync(`public/grotto/${season.file}`, drawn.sheet);
+  console.log(
+    `${name}: ${season.file} ${drawn.sheet.length} B, ${drawn.sheetW} x ${drawn.sheetH}, ${drawn.cells.length} depth planes`
+  );
+  return JSON.stringify({
+    stage: { ratio: `${STAGE.w} / ${STAGE.h}` },
+    depths: drawn.layout.map((plane) => ({ name: plane.name, ...place(plane, STAGE, drawn) })),
+  });
+});
+if (new Set(manifests).size !== 1) throw new Error('The seasons must share one layout');
+
 // Formatted as the repository's formatter would, so that the check on formatting and a
 // rerun of this script agree about the file.
 const json = 'src/data/canopy.json';
-writeFileSync(
-  json,
-  await format(JSON.stringify(manifest), { ...(await resolveConfig(json)), filepath: json })
-);
-console.log(
-  `canopy.svg ${sheet.length} B, ${sheetW} x ${sheetH}, ${cells.length} depth planes (${layout.map((d) => `${d.name}: ${d.cell.w}x${d.cell.h}`).join('; ')})`
-);
+writeFileSync(json, await format(manifests[0], { ...(await resolveConfig(json)), filepath: json }));

@@ -377,6 +377,57 @@ try {
   assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
   await page.reload({ waitUntil: 'networkidle0' });
   assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
+
+  // The year turns: the date sets the season, the southern half of the world has the
+  // opposite one, a page fetches only that season's leaves, and the almanac turns to the
+  // next season for the rest of the visit.
+  const leavesOf = (season) => `/grotto/canopy${season === 'summer' ? '' : `-${season}`}.svg`;
+  await Promise.all(
+    [
+      ['2026-03-19T12:00', 'Europe/Berlin', 'winter'],
+      ['2026-03-20T12:00', 'Europe/Berlin', 'spring'],
+      ['2026-07-01T12:00', 'Europe/Berlin', 'summer'],
+      ['2026-10-01T12:00', 'America/New_York', 'autumn'],
+      ['2026-12-24T12:00', 'Europe/Berlin', 'winter'],
+      ['2026-12-24T12:00', 'Australia/Sydney', 'summer'],
+    ].map(async ([date, zone, season]) => {
+      const context = await browser.createBrowserContext();
+      const visit = await context.newPage();
+      await visit.emulateTimezone(zone);
+      await visit.evaluateOnNewDocument((date) => {
+        const Real = Date;
+        const now = new Real(date).getTime();
+        globalThis.Date = class extends Real {
+          constructor(...args) {
+            super(...(args.length ? args : [now]));
+          }
+          static now() {
+            return now;
+          }
+        };
+      }, date);
+      const leaves = [];
+      visit.on('request', (request) => {
+        const { pathname } = new URL(request.url());
+        if (pathname.startsWith('/grotto/canopy')) leaves.push(pathname);
+      });
+      await visit.goto(baseURL, { waitUntil: 'networkidle0' });
+      const seasonShown = () => visit.$eval('html', (element) => element.dataset.season);
+      const reading = () => visit.$eval('#almanac', (element) => element.textContent.trim());
+      assert.equal(await seasonShown(), season, `${date} in ${zone}`);
+      assert.deepEqual(leaves, [leavesOf(season)], `Leaves fetched for ${date} in ${zone}`);
+      assert.match(await reading(), new RegExp(`^${season}, under a .*(moon|crescent)$`, 'i'));
+      if (zone === 'Australia/Sydney') {
+        await visit.click('#almanac');
+        await visit.waitForSelector('html[data-season="autumn"]');
+        assert.match(await reading(), /^Autumn, /);
+        await visit.goto(`${baseURL}/blog/`, { waitUntil: 'networkidle0' });
+        assert.equal(await seasonShown(), 'autumn', 'The chosen season should last for the visit');
+      }
+      await context.close();
+    })
+  );
+
   await page.click('.image-frame.clickable');
   assert.equal(
     await page.$eval('.image-frame.clickable', (element) => element.getAttribute('aria-pressed')),
