@@ -2,6 +2,15 @@
    (src/lib/markdown/remark-margin-notes.ts). CSS alone places them, so they need no
    script and move nothing after load. */
 
+/* The width of the page grid. Registered as a length, so that it is worked out once, where
+   it is set, and inherited as that length. A plain `100cqi` in the note would measure the
+   nearest container, which in a post is the text column. */
+@property --page-inline-size {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0;
+}
+
 :root {
   --margin-note-width: 15rem;
   --margin-note-gap: 1.75rem;
@@ -10,6 +19,10 @@
 .main-content {
   container-type: inline-size;
   container-name: main-content;
+}
+
+.layout-prose > * {
+  --page-inline-size: 100cqi;
 }
 
 /* Narrow screens: a small boxed note in the text column, where the author put it. */
@@ -40,10 +53,12 @@
    as Tufte CSS sets its margin notes. The negative right margin cancels the note's
    width, so the text beside it keeps its full measure. `clear: right` stacks notes that
    would otherwise overlap. The note narrows to the space beside the text column:
-   percentages here are of the text column, 100cqi is the page grid (.layout-prose). */
+   percentages here are of the text column. */
 @container main-content (width >= 68rem) {
   .margin-note {
-    --margin-note-room: calc((100cqi - 100%) / 2 - var(--margin-note-gap) - var(--space-md));
+    --margin-note-room: calc(
+      (var(--page-inline-size) - 100%) / 2 - var(--margin-note-gap) - var(--space-md)
+    );
     --margin-note-used: min(var(--margin-note-width), var(--margin-note-room));
 
     float: right;
