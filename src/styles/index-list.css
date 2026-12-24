@@ -114,6 +114,63 @@
   margin-inline: auto;
 }
 
+/* ===== Full rows ===== */
+
+/* However many cards an index holds, its last row is full: the first cards, the newest,
+   take the room that would be left over at the end. In three columns that makes the first
+   row or two pairs, in two columns the first card a row of its own. The counting is done
+   from the end: `:first-child:nth-last-child(3n + 2)` is a first card with 1, 4, 7, …
+   others after it. */
+.index-page[data-tabbed],
+.projects-page,
+.research-page {
+  container: desk / inline-size;
+}
+
+/* Three sheets to a row, on six tracks, so that a row can also hold two */
+@container desk (width >= 55.5rem) {
+  .index-page[data-tabbed] div.nc-grid,
+  .research-page .sc-desk {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .index-page[data-tabbed] div.nc-grid > *,
+  .research-page .sc-desk > * {
+    grid-column: span 2;
+  }
+
+  /* Two over: one pair. One over: two pairs. */
+  .index-page[data-tabbed] .nc-grid > :first-child:nth-last-child(3n + 2),
+  .index-page[data-tabbed] .nc-grid > :first-child:nth-last-child(3n + 2) + *,
+  .index-page[data-tabbed] .nc-grid > :first-child:nth-last-child(3n + 4),
+  .index-page[data-tabbed] .nc-grid > :first-child:nth-last-child(3n + 4) ~ :nth-child(-n + 4),
+  .research-page .sc-desk > :first-child:nth-last-child(3n + 2),
+  .research-page .sc-desk > :first-child:nth-last-child(3n + 2) + *,
+  .research-page .sc-desk > :first-child:nth-last-child(3n + 4),
+  .research-page .sc-desk > :first-child:nth-last-child(3n + 4) ~ :nth-child(-n + 4) {
+    grid-column: span 3;
+  }
+}
+
+@container desk (38.25rem <= width < 55.5rem) {
+  .index-page[data-tabbed] div.nc-grid,
+  .research-page .sc-desk {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .index-page[data-tabbed] .nc-grid > :first-child:nth-last-child(2n + 1),
+  .research-page .sc-desk > :first-child:nth-last-child(2n + 1) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Tags are wider than sheets and never lie three to a row. */
+@container desk (width >= 43.5rem) {
+  .projects-page .sc-desk > :first-child:nth-last-child(2n + 1) {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ===== Photographs pasted into the notebook with two paper strips ===== */
 
 .pasted {
