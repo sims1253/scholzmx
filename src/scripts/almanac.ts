@@ -84,3 +84,5 @@ document.addEventListener('prerenderingchange', catchUp);
 addEventListener('pageshow', (event) => {
   if (event.persisted) catchUp();
 });
+// The day moves on while the page is open, and now and then the season or the moon with it.
+setInterval(catchUp, 5 * 60_000);

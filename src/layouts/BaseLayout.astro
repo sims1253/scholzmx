@@ -172,8 +172,9 @@ const warmFonts = [
           // Month and day as one number, against the solstices and equinoxes
           const date = (now.getMonth() + 1) * 100 + now.getDate();
           const turn = date < 320 || date >= 1221 ? 3 : date < 621 ? 0 : date < 922 ? 1 : 2;
+          // Time zones below the tropics, the ones that have the opposite seasons
           const south =
-            /^(Australia|Antarctica)\/|\/(Auckland|Johannesburg|Maputo|Harare|Windhoek|Sao_Paulo|Montevideo|Santiago|Asuncion|Argentina|Buenos_Aires)\b/.test(
+            /^(Australia|Antarctica|America\/Argentina)\/|\/(Auckland|Chatham|Norfolk|Noumea|Easter|Johannesburg|Maputo|Maseru|Mbabane|Gaborone|Windhoek|Mauritius|Reunion|Buenos_Aires|Asuncion|Sao_Paulo|Campo_Grande|Montevideo|Santiago|Coyhaique|Punta_Arenas|Stanley|South_Georgia)$/.test(
               Intl.DateTimeFormat().resolvedOptions().timeZone
             );
           return Object.keys(NOON)[(turn + (south ? 2 : 0)) % 4];
