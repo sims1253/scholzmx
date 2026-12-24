@@ -28,17 +28,27 @@ const moonNow = (): number =>
 function init(figure: HTMLElement): void {
   const canvas = figure.querySelector('canvas');
   if (!canvas) return;
-  if (!('transferControlToOffscreen' in canvas)) {
-    // A browser without canvases for workers gets a still picture.
-    figure
-      .querySelector('.scene')
-      ?.append(Object.assign(new Image(), { src: '/grotto/still.png', alt: '' }));
-    return;
-  }
+  const showStill = () => {
+    const still = Object.assign(new Image(), { src: '/grotto/still.png', alt: '' });
+    figure.querySelector('.scene')?.append(still);
+  };
+  // A browser without canvases for workers gets a still picture.
+  if (!('transferControlToOffscreen' in canvas)) return showStill();
 
   const worker = new Worker(new URL('./pixel-grotto.worker.ts', import.meta.url), {
     type: 'module',
   });
+  // So does a page whose worker does not load or breaks: the canvas cannot be taken back.
+  worker.addEventListener(
+    'error',
+    () => {
+      worker.terminate();
+      hearth?.play(false);
+      figure.classList.remove('is-live');
+      showStill();
+    },
+    { once: true }
+  );
   const send = (message: GrottoMessage, transfer: Transferable[] = []) =>
     worker.postMessage(message, transfer);
   const chosen = (name: string) =>

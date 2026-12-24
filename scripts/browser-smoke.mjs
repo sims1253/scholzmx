@@ -608,6 +608,17 @@ try {
   await motion('no-preference');
   await wait(700);
   assert.notDeepEqual(await sceneShot(), winter, 'The fire should burn');
+  // Should the worker that draws the scene not load, a still picture stands in for it.
+  const lost = await browser.newPage();
+  await lost.setRequestInterception(true);
+  lost.on('request', (request) => {
+    if (request.url().includes('pixel-grotto.worker')) void request.abort();
+    else void request.continue();
+  });
+  await lost.goto(`${baseURL}/grotto/`);
+  await lost.waitForFunction(() => document.querySelector('.scene img')?.naturalWidth > 0);
+  assert.equal(await lost.$('.pixel-grotto.is-live'), null, 'A still picture has no controls');
+  await lost.close();
   // Force lazy images to load before checking their decoded dimensions.
   await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
   await page.$$eval('img', async (images) => {
