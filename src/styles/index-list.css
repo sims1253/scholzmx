@@ -148,6 +148,8 @@
   .research-page .sc-desk > :first-child:nth-last-child(3n + 2) + *,
   .research-page .sc-desk > :first-child:nth-last-child(3n + 4),
   .research-page .sc-desk > :first-child:nth-last-child(3n + 4) ~ :nth-child(-n + 4) {
+    --sc-steady: 0.6;
+
     grid-column: span 3;
   }
 }
@@ -160,6 +162,8 @@
 
   .index-page[data-tabbed] .nc-grid > :first-child:nth-last-child(2n + 1),
   .research-page .sc-desk > :first-child:nth-last-child(2n + 1) {
+    --sc-steady: 0.45;
+
     grid-column: 1 / -1;
   }
 }
@@ -167,6 +171,8 @@
 /* Tags are wider than sheets and never lie three to a row. */
 @container desk (width >= 43.5rem) {
   .projects-page .sc-desk > :first-child:nth-last-child(2n + 1) {
+    --sc-steady: 0.45;
+
     grid-column: 1 / -1;
   }
 }
