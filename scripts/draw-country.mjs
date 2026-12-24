@@ -1351,7 +1351,7 @@ async function washPixels(sheet) {
 const save = (name, pixels, height, crop) =>
   sharp(pixels, { raw: { width: W, height, channels: 4 } })
     .extract(crop ?? { left: 0, top: 0, width: W, height })
-    .webp({ quality: 50, alphaQuality: 45, effort: 6 })
+    .webp({ quality: 25, alphaQuality: 40, effort: 6 })
     .toFile(join(TARGET, name));
 
 mkdirSync(TARGET, { recursive: true });
