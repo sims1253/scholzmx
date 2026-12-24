@@ -565,6 +565,42 @@ try {
       await image.decode();
     }
   });
+  // Every section shows its place in the country, whole and clear of the words beside it,
+  // and the light that spreads from the candle leaves nothing behind.
+  for (const width of [1920, 1440, 1100, 1000, 390]) {
+    await page.setViewport({ width, height: 844 });
+    for (const place of ['blog', 'projects', 'recipes', 'research']) {
+      await page.goto(`${baseURL}/${place}/`, { waitUntil: 'networkidle0' });
+      const country = await page.$eval('.country', (element) => {
+        const box = element.getBoundingClientRect();
+        const words = [...element.parentElement.querySelectorAll('h1, p')].map((word) => {
+          const range = document.createRange();
+          range.selectNodeContents(word);
+          return range.getBoundingClientRect();
+        });
+        return {
+          painted: element.querySelector('img').naturalWidth,
+          inside: box.left >= 0 && box.right <= document.documentElement.clientWidth,
+          covers: words.some((word) => word.right > box.left && word.bottom > box.top),
+        };
+      });
+      assert.deepEqual(
+        country,
+        { painted: 1280, inside: true, covers: false },
+        `${place} ${width}`
+      );
+    }
+  }
+  const lit = await page.$eval('html', (element) => element.dataset.theme);
+  await page.click('#nav-theme-toggle');
+  await page.waitForFunction(
+    (lit) => {
+      const { theme, candle } = document.documentElement.dataset;
+      return theme !== lit && !candle;
+    },
+    {},
+    lit
+  );
   const socialImage = await page.$eval('meta[property="og:image"]', (element) => element.content);
   assert.equal(new URL(socialImage).origin, site);
   const imageResponse = await fetch(`${baseURL}${new URL(socialImage).pathname}`);

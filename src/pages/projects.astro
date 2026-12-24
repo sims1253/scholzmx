@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Country from '../components/Country.astro';
 import StackedCard from '../components/StackedCard.astro';
 import GlossPrint from '../components/GlossPrint.astro';
 import { projects, projectName } from '../data/projects';
@@ -12,6 +13,7 @@ import { projects, projectName } from '../data/projects';
       <p class="page-lede">
         I tend to build stuff to procrastinate. This is where I feel good about it.
       </p>
+      <Country place="projects" />
     </header>
 
     {/* Workshop tags on a board: each tool hangs by its string, its sticker stuck on. */}

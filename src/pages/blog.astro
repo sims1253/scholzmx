@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Country from '../components/Country.astro';
 import IndexFinder from '../components/IndexFinder.astro';
 import NoteCardStack from '../components/NoteCardStack.astro';
 
@@ -38,6 +39,7 @@ const heroOf = (post: Post) => {
       <p class="page-lede">
         I like writing both to teach myself and others, as well as just as a way to have fun.
       </p>
+      <Country place="blog" />
     </header>
 
     <IndexFinder

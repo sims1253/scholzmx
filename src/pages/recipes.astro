@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Country from '../components/Country.astro';
 import IndexFinder from '../components/IndexFinder.astro';
 import NoteCardStack from '../components/NoteCardStack.astro';
 
@@ -29,6 +30,7 @@ const tags = [...new Set(recipes.flatMap((recipe) => recipe.data.tags ?? []))].s
         I am an avid hobby-cook and try out new things constantly. Figured I should start keeping a
         better log.
       </p>
+      <Country place="recipes" />
     </header>
 
     <IndexFinder type="recipe" noun="recipes" count={recipes.length} tags={tags} />

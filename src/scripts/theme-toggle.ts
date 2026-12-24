@@ -89,10 +89,20 @@ function toggleTheme(): void {
     return;
   }
 
-  // A short cross-fade (modern.css), so the whole page changes light at once.
-  document.startViewTransition(run).ready.catch(() => {
+  // The light spreads from the candle and draws back into it (LightSwitch.astro). The
+  // mark keeps that to this change; other transitions of the page stay as they are.
+  const root = document.documentElement;
+  const jar = document.getElementById('nav-theme-toggle')?.getBoundingClientRect();
+  if (jar) {
+    root.style.setProperty('--jar-x', `${jar.x + jar.width / 2}px`);
+    root.style.setProperty('--jar-y', `${jar.y + jar.height / 2}px`);
+    root.dataset.candle = next === 'dark' ? 'catching' : 'dying';
+  }
+  const turn = document.startViewTransition(run);
+  turn.ready.catch(() => {
     // A skipped transition has already applied the theme.
   });
+  void turn.finished.finally(() => delete root.dataset.candle);
 }
 
 // Initialize

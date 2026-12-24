@@ -586,7 +586,49 @@
 </style>
 
 <style is:global>
-  /* The page cross-fades into the new light; the switch shows its own change instead. */
+  /* Candlelight runs over the page from the jar like a wash over wet paper, and dries back
+     into it when the candle goes out. The lit page lies on top either way; its edge is
+     soft, and a little thinner just inside it, as the rim of a wash is darker than its middle. */
+  @property --candle-reach {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 0%;
+  }
+
+  @keyframes candle-reach {
+    from {
+      --candle-reach: 0%;
+    }
+    to {
+      --candle-reach: 130%;
+    }
+  }
+
+  :root[data-candle]::view-transition-old(root),
+  :root[data-candle]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root[data-candle='catching']::view-transition-new(root),
+  :root[data-candle='dying']::view-transition-old(root) {
+    z-index: 1;
+    mask-image: radial-gradient(
+      circle farthest-corner at var(--jar-x) var(--jar-y),
+      #000 calc(var(--candle-reach) - 24%),
+      rgb(0 0 0 / 0.72) calc(var(--candle-reach) - 9%),
+      rgb(0 0 0 / 0.8) calc(var(--candle-reach) - 5%),
+      transparent var(--candle-reach)
+    );
+    animation: candle-reach 0.9s cubic-bezier(0.35, 0, 0.45, 1) both;
+  }
+
+  :root[data-candle='dying']::view-transition-old(root) {
+    animation-duration: 0.6s;
+    animation-direction: reverse;
+  }
+
+  /* The switch shows its own change. */
   ::view-transition-old(light-switch) {
     display: none;
   }
