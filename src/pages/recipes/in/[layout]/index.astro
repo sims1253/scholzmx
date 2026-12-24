@@ -1,0 +1,25 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import LayoutPicker from '../../../../components/recipe/LayoutPicker.astro';
+import RecipeShelf from '../../../../components/recipe/RecipeShelf.astro';
+import { RECIPE_LAYOUTS } from '../../../../lib/recipe-layouts';
+
+export function getStaticPaths() {
+  return RECIPE_LAYOUTS.map(({ id }) => ({ params: { layout: id }, props: { layout: id } }));
+}
+
+const { layout } = Astro.props;
+const recipes = await getCollection('recipes', ({ data }) => !data.draft);
+---
+
+<BaseLayout
+  title="Recipes"
+  description="Personal kitchen notes and recipes."
+  tone="personal"
+  layout="cards"
+>
+  <meta slot="head" name="robots" content="noindex" />
+  <RecipeShelf recipes={recipes} layout={layout} />
+  <LayoutPicker current={layout} />
+</BaseLayout>

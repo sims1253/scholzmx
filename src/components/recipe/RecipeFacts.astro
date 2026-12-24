@@ -1,0 +1,122 @@
+---
+/** What a cook asks first: how much, how long, with what. Then how much of it to make. */
+import Series from '../Series.astro';
+import Quantity from './Quantity.astro';
+import type { RecipePlan } from '../../lib/recipe-plan';
+
+interface Props {
+  plan: RecipePlan;
+  makes?: { amount: number; unit: string };
+}
+
+const { plan, makes } = Astro.props;
+const tools = plan.equipment.map((item) => ({ text: item.name }));
+const toolsDoubled = plan.equipment.map((item) => ({ text: item.doubled ?? item.name }));
+const gearChanges = plan.equipment.some((item) => item.doubled);
+---
+
+<div class="facts">
+  <p class="summary">
+    {makes && <>Makes <Quantity amount={makes.amount} /> {makes.unit}. </>}{plan.timeSentence}
+    {tools.length > 0 && <span data-hide-doubled={gearChanges ? '' : undefined}>
+      You'll need <Series items={tools} last="and" />.
+    </span>}
+    {gearChanges && <span data-show-doubled hidden>
+      You'll need <Series items={toolsDoubled} last="and" />.
+    </span>}
+  </p>
+  <div class="controls" data-rc-controls hidden>
+    <button type="button" class="start" data-rc-start>Start cooking</button>
+    <fieldset class="choice">
+      <legend class="sr-only">Amount</legend>
+      <label><input type="radio" name="rc-scale" value="0.5" />Half</label>
+      <label><input type="radio" name="rc-scale" value="1" checked />As written</label>
+      <label><input type="radio" name="rc-scale" value="2" />Double</label>
+    </fieldset>
+  </div>
+</div>
+
+<style>
+  .summary {
+    max-width: 38rem;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
+    margin-top: var(--space-md);
+  }
+
+  .controls[hidden] {
+    display: none;
+  }
+
+  .start {
+    padding: 0.45rem 1.1rem;
+    border: 1px solid var(--color-walnut);
+    border-radius: 999px;
+    background: var(--color-walnut);
+    color: var(--paper-sheet);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .start:hover {
+    background: var(--btn-walnut-hover);
+  }
+
+  .choice {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .choice label {
+    position: relative;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--rule-ink);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .choice label + label {
+    border-left-width: 0;
+  }
+
+  .choice label:first-of-type {
+    border-radius: 999px 0 0 999px;
+  }
+
+  .choice label:last-of-type {
+    border-radius: 0 999px 999px 0;
+  }
+
+  .choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .choice label:has(input:checked) {
+    background: var(--wash-sage);
+    color: var(--color-walnut);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-walnut) 45%, transparent);
+  }
+
+  .choice label:has(input:focus-visible) {
+    outline: 2px solid var(--color-walnut);
+    outline-offset: 2px;
+  }
+
+  @media print {
+    .controls {
+      display: none;
+    }
+  }
+</style>

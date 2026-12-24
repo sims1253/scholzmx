@@ -591,6 +591,36 @@ try {
     coffee.wrapWidth - coffee.tableWidth <= 2,
     `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
   );
+  // The recipe layouts on trial: each fits its window, scales, and cooks with a timer.
+  for (const layout of ['spread', 'clock', 'bench']) {
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewport({ width, height: 844 });
+      for (const recipe of ['', 'hokkaido-dinner-rolls/', 'pour-over-coffee/']) {
+        const path = `/recipes/in/${layout}/${recipe}`;
+        await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
+        const spill = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        assert.ok(spill <= 0, `${path} is ${spill}px too wide at ${width}px`);
+      }
+    }
+    await page.goto(`${baseURL}/recipes/in/${layout}/hokkaido-dinner-rolls/`, {
+      waitUntil: 'networkidle0',
+    });
+    await page.click('label:has(input[name="rc-scale"][value="2"])');
+    await page.click('[data-rc-start]');
+    await page.click('[data-rc-next]');
+    await page.click('[data-rc-timer]');
+    const cooking = await page.evaluate(() => ({
+      count: document.querySelector('[data-rc-count]').textContent,
+      squash: document.querySelector('.rc-steps-item.is-current .rc-qty').textContent,
+      left: document.querySelector('[data-rc-countdown-time]').textContent,
+    }));
+    assert.equal(cooking.count, 'Step 2 of 9', `Cooking in ${layout}`);
+    assert.equal(cooking.squash, '700 g', `Doubling in ${layout}`);
+    assert.match(cooking.left, /^2[45]:\d\d$/, `Timer in ${layout}`);
+    await page.click('[data-rc-stop]');
+  }
   // Force lazy images to load before checking their decoded dimensions.
   await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
   await page.$$eval('img', async (images) => {

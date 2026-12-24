@@ -1,0 +1,98 @@
+---
+/**
+ * How a recipe page opens: name, description, facts and controls on one side, the picture
+ * on the other, so that the first screen says what it is and lets you start.
+ */
+import type { CollectionEntry } from 'astro:content';
+import ImageFrame from '../ImageFrame.astro';
+import Series from '../Series.astro';
+import RecipeFacts from './RecipeFacts.astro';
+import type { RecipePlan } from '../../lib/recipe-plan';
+
+interface Props {
+  recipe: CollectionEntry<'recipes'>;
+  /** Leave out where the page states the facts elsewhere. */
+  plan?: RecipePlan;
+  aspectRatio?: string;
+}
+
+const { recipe, plan, aspectRatio = '4/3' } = Astro.props;
+const { data } = recipe;
+const tagLinks = (data.tags ?? []).map((text) => ({
+  text,
+  href: `/recipes/?tag=${encodeURIComponent(text)}`,
+}));
+---
+
+<header class:list={['opening', { pictured: data.heroImage }]}>
+  <div class="words">
+    <h1>{data.title}</h1>
+    <p class="description">{data.description}</p>
+    {plan && <RecipeFacts plan={plan} makes={data.makes} />}
+    {tagLinks.length > 0 && <p class="filed">Filed under <Series items={tagLinks} />.</p>}
+  </div>
+  {data.heroImage && <div class="picture pasted">
+    <ImageFrame
+      src={data.heroImage}
+      alt={data.title}
+      aspectRatio={aspectRatio}
+      scale={data.heroImageScale}
+      positionX={(data.heroImagePositionX ?? 0) * 100}
+      positionY={(data.heroImagePositionY ?? 0) * 100}
+      loading="eager"
+      width={1024}
+    />
+  </div>}
+</header>
+
+<style>
+  .opening {
+    display: grid;
+    gap: var(--space-lg) var(--space-xxl);
+    align-items: center;
+    margin: var(--page-top) 0 var(--space-xl);
+  }
+
+  h1 {
+    margin: 0 0 0.3em;
+    font-size: var(--text-display);
+    font-weight: 400;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+
+  .description {
+    max-width: 38rem;
+    margin: 0 0 var(--space-md);
+    font-size: var(--text-lg);
+    font-style: italic;
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+  }
+
+  .filed {
+    margin: var(--space-md) 0 0;
+    font-size: var(--text-sm);
+    font-style: italic;
+    color: var(--color-text-muted);
+  }
+
+  .picture :global(.image-frame) {
+    margin: 0;
+    padding: 0;
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--color-ink-dark) 16%, transparent),
+      0 14px 28px -16px color-mix(in srgb, var(--color-ink-dark) 40%, transparent);
+  }
+
+  .picture :global(img) {
+    filter: var(--print-dim);
+  }
+
+  @media (min-width: 56rem) {
+    .pictured {
+      grid-template-columns: minmax(0, 1fr) minmax(0, var(--opening-picture, 1fr));
+    }
+  }
+</style>

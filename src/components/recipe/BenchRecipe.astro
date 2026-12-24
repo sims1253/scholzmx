@@ -1,0 +1,119 @@
+---
+/**
+ * The table stays the heart of the page. It moves up to the first screen, under a short
+ * opening, and the notes run beside a strip of the pictures.
+ */
+import type { CollectionEntry } from 'astro:content';
+import RecipeCard from '../RecipeCard.astro';
+import RecipeOpening from './RecipeOpening.astro';
+import { notesBySection } from '../../lib/recipe-notes';
+
+interface Props {
+  recipe: CollectionEntry<'recipes'>;
+}
+
+const { recipe } = Astro.props;
+const { data } = recipe;
+const sections = notesBySection(await Astro.slots.render('default'));
+const figures = sections.flatMap((section) => section.figures);
+const text = sections.map((section) => (section.heading ?? '') + section.text).join('');
+---
+
+<article>
+  <RecipeOpening recipe={recipe} aspectRatio="21/9" />
+  <RecipeCard
+    ingredients={data.ingredients ?? []}
+    steps={data.steps ?? []}
+    meanwhile={data.meanwhile}
+    makes={data.makes}
+    prepMinutes={data.prepMinutes}
+    equipment={data.equipment}
+  />
+  <div class:list={['notes', { pictured: figures.length > 0 }]}>
+    <div class="prose text" set:html={text} />
+    {figures.length > 0 && <div class="prose prints" set:html={figures.join('')} />}
+  </div>
+</article>
+
+<style>
+  article {
+    --opening-picture: 26rem;
+  }
+
+  article :global(.opening) {
+    margin-bottom: var(--space-md);
+  }
+
+  article :global(.recipe-card) {
+    --card-width: 100%;
+
+    width: 100%;
+    margin: 0 0 var(--space-xl);
+  }
+
+  article :global(.rc-sheet) {
+    width: 100%;
+    padding-top: var(--space-md);
+  }
+
+  /* One row for what the recipe makes and what you can press. */
+  article :global(.rc-title) {
+    display: none;
+  }
+
+  .notes {
+    display: grid;
+    gap: var(--space-xl);
+  }
+
+  .text {
+    max-width: 38rem;
+  }
+
+  .text > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .notes :global(.margin-note) {
+    float: none;
+    width: auto;
+    margin: 0.75rem 0;
+  }
+
+  .prints {
+    display: grid;
+    gap: var(--space-lg);
+    align-content: start;
+  }
+
+  .prints > :global(figure:has(img)) {
+    width: auto;
+    margin: 0;
+  }
+
+  .prints :global(img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  @media (min-width: 60rem) {
+    .pictured {
+      grid-template-columns: minmax(0, 38rem) minmax(15rem, 1fr);
+      gap: var(--space-xxl);
+    }
+  }
+
+  @media (min-width: 72rem) {
+    article :global(.rc-header) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    article :global(.rc-controls) {
+      margin-top: 0;
+    }
+  }
+</style>

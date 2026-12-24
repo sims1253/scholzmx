@@ -1,0 +1,16 @@
+---
+/** An amount that src/scripts/recipe-card.ts rescales. */
+import { formatAmount, type RecipeIngredient } from '../../lib/recipe';
+
+type Props = Pick<RecipeIngredient, 'amount' | 'unit' | 'scales'>;
+
+const { amount, unit, scales } = Astro.props;
+---
+
+{amount !== undefined && <span
+  class="rc-qty"
+  data-amount={amount}
+  data-unit={unit}
+  data-fixed={scales === false ? '' : undefined}
+  >{formatAmount(amount, unit)}</span
+>}

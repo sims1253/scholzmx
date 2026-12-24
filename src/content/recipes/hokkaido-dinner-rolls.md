@@ -117,6 +117,8 @@ These dinner rolls have become a staple of the baking-grandma in our Brindlewood
 
 > margin: You can swap the butter for a plant-based alternative to make these vegan.
 
+<!-- step: blend -->
+
 ## Squash & Hydration
 
 > margin: You can't really over-roast the squash here, as you can just blend it with more water later. Just make sure it's soft enough to mash easily. I want to eventually try roasting it at a higher temperature for a shorter time to get some caramelization on top.
@@ -126,6 +128,8 @@ I've also experimented with weighing the squash after roasting and adding water 
 
 ---
 
+<!-- step: knead -->
+
 ## Sweetness & Spices
 
 > margin: Freshly grated lime, lemon or orange zest works wonderfully as well, especially combined with the cardamom.
@@ -133,6 +137,8 @@ I've also experimented with weighing the squash after roasting and adding water 
 For our group of murder mystery grandmas, below 50 g sugar didn't give us the sweet-ish snack taste and above 100 g started to enter full dessert territory. 75 g hit the balance of slightly sweet but still rolls rather than cake. The molasses notes from raw cane sugar pair nicely with the squash.
 
 ---
+
+<!-- step: shape -->
 
 ## Shaping, Baking & Keeping
 
@@ -147,12 +153,16 @@ For our group of murder mystery grandmas, below 50 g sugar didn't give us the sw
 
 I use a 34 × 24 cm IKEA form that neatly fits 15 rolls in a 3 × 5 pattern, and invert the larger 40 × 32 cm IKEA form over it as a lid during the second rise—it fits right over the top with plenty of headroom.
 
+<!-- step: proof -->
+
 <figure>
 
 ![The dough balls after the second rise – puffed up and touching](../../assets/images/recipes/hokkaido-dinner-rolls/large_balls.jpg)
 
 <figcaption>After an hour, puffed up and touching, ready for the oven.</figcaption>
 </figure>
+
+<!-- step: bake -->
 
 > margin: The initial high heat helps the oven spring and prevents the rolls from turning out mushy.
 
@@ -162,5 +172,7 @@ I use a 34 × 24 cm IKEA form that neatly fits 15 rolls in a 3 × 5 pattern, and
 
 <figcaption>Baked through until golden on top with a soft, cottony crumb.</figcaption>
 </figure>
+
+<!-- step: serve -->
 
 Serve warm or at room temperature—cottage cheese and jam work well, or just butter, as many things tend to. The rolls store well in the cooled oven overnight and make for a great weekend breakfast treat.

@@ -1,0 +1,36 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import BenchRecipe from '../../../../components/recipe/BenchRecipe.astro';
+import ClockRecipe from '../../../../components/recipe/ClockRecipe.astro';
+import LayoutPicker from '../../../../components/recipe/LayoutPicker.astro';
+import SpreadRecipe from '../../../../components/recipe/SpreadRecipe.astro';
+import { RECIPE_LAYOUTS } from '../../../../lib/recipe-layouts';
+
+export async function getStaticPaths() {
+  const recipes = await getCollection('recipes', ({ data }) => !data.draft);
+  return RECIPE_LAYOUTS.flatMap(({ id }) =>
+    recipes.map((recipe) => ({
+      params: { layout: id, slug: recipe.id },
+      props: { layout: id, recipe },
+    }))
+  );
+}
+
+const { layout, recipe } = Astro.props;
+const { Content } = await render(recipe);
+const Layout = { spread: SpreadRecipe, clock: ClockRecipe, bench: BenchRecipe }[layout];
+---
+
+<BaseLayout
+  title={`${recipe.data.title} - Scholz MX`}
+  description={recipe.data.description}
+  image={recipe.data.heroImage?.src}
+  tone="personal"
+  layout="cards"
+>
+  <meta slot="head" name="robots" content="noindex" />
+  <Layout recipe={recipe}><Content /></Layout>
+  <p><a href={`/recipes/in/${layout}/`}>All recipes</a></p>
+  <LayoutPicker current={layout} recipe={recipe.id} />
+</BaseLayout>

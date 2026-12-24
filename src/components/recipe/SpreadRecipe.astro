@@ -1,0 +1,214 @@
+---
+/**
+ * The recipe as a cookbook spread. One pair of columns runs down the whole page: what you
+ * need on the left, what you do on the right, and below them each note's name on the left
+ * with its text and pictures on the right.
+ */
+import type { CollectionEntry } from 'astro:content';
+import CookingBar from './CookingBar.astro';
+import GatherList from './GatherList.astro';
+import RecipeOpening from './RecipeOpening.astro';
+import StageText from './StageText.astro';
+import { planRecipe } from '../../lib/recipe-plan';
+import { notesBySection } from '../../lib/recipe-notes';
+
+interface Props {
+  recipe: CollectionEntry<'recipes'>;
+}
+
+const { recipe } = Astro.props;
+const plan = planRecipe(recipe.data);
+const sections = notesBySection(await Astro.slots.render('default'));
+---
+
+<article data-recipe-card data-view="steps">
+  <RecipeOpening recipe={recipe} plan={plan} />
+
+  <div class="rc-sheet columns">
+    <section class="need" aria-labelledby="need">
+      <h2 id="need">Ingredients</h2>
+      <GatherList plan={plan} />
+    </section>
+    <section aria-labelledby="method">
+      <h2 id="method" class="sr-only">Method</h2>
+      <ol>
+        {plan.stages.map((stage, index) => <li
+          class="rc-steps-item"
+          id={`step-${stage.id}`}
+          data-stage={index}
+          data-minutes={stage.id === 'ready' ? 0 : stage.minutes}
+        >
+          <span class="number" aria-hidden="true">{index + 1}</span>
+          <div class="text"><StageText stage={stage} plan={plan} /></div>
+          <p class="rc-steps-when">
+            {stage.time && <span class="time">{stage.time}</span>}
+            {stage.heat && <span>{stage.heat.replaceAll(' ', '\u00a0')}</span>}
+            {stage.wait && <span class="off">hands off</span>}
+          </p>
+        </li>)}
+      </ol>
+    </section>
+  </div>
+
+  {sections.map(({ heading, text, figures }) => <section class="columns note">
+    <div class="name" set:html={heading ?? ''} />
+    <div>
+      <div class="prose text" set:html={text} />
+      {figures.length > 0 && <div class="prose prints" set:html={figures.join('')} />}
+    </div>
+  </section>)}
+
+  <CookingBar />
+</article>
+
+<script>
+  import '../../scripts/recipe-card';
+</script>
+
+<style>
+  .columns {
+    display: grid;
+    gap: var(--space-lg) var(--space-xxl);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--rule-ink);
+  }
+
+  h2,
+  .name :global(h2) {
+    margin: 0 0 0.5rem;
+    font-size: var(--text-xl);
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rc-steps-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.2rem minmax(0, 1fr);
+    margin: 0 0 var(--space-lg);
+    scroll-margin-top: 2rem;
+  }
+
+  .number {
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    color: var(--color-moss);
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .rc-steps-when {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.8rem;
+    margin: 0.2rem 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .off {
+    font-style: italic;
+  }
+
+  .rc-steps-item.is-done {
+    opacity: 0.5;
+  }
+
+  .rc-steps-item.is-current {
+    background: color-mix(in srgb, var(--color-tansy) 12%, transparent);
+    box-shadow: 0 0 0 0.6rem color-mix(in srgb, var(--color-tansy) 12%, transparent);
+  }
+
+  .rc-steps-item.is-current::before {
+    content: '';
+    position: absolute;
+    inset: -0.6rem auto -0.6rem -0.6rem;
+    width: 3px;
+    background: var(--color-tansy);
+  }
+
+  .note {
+    margin-top: var(--space-xl);
+  }
+
+  .note:not(:has(h2)) .name {
+    display: none;
+  }
+
+  .text > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .prints {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+  }
+
+  .prints > :global(figure:has(img)) {
+    width: auto;
+    margin: 0;
+  }
+
+  .prints :global(img) {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+
+  @media (min-width: 60rem) {
+    .columns {
+      grid-template-columns: clamp(14rem, 24vw, 19rem) minmax(0, 1fr);
+    }
+
+    .need {
+      position: sticky;
+      top: 1rem;
+      align-self: start;
+    }
+
+    .note:not(:has(h2)) > :last-child {
+      grid-column: 2;
+    }
+
+    .note .text {
+      max-width: 38.2rem;
+    }
+
+    /* The margin holds the times and pictures here, so notes stay in the text. */
+    .note .text :global(.margin-note) {
+      float: none;
+      width: auto;
+      margin: 0.6rem 0;
+    }
+  }
+
+  @media (min-width: 68rem) {
+    /* Times stand in a column of their own, to be found at a glance. */
+    .rc-steps-item {
+      grid-template-columns: 2.2rem minmax(0, 1fr) 8.5rem;
+    }
+
+    .rc-steps-when {
+      grid-column: 3;
+      flex-direction: column;
+      margin: 0 0 0 var(--space-lg);
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+
+    .time {
+      font-size: var(--text-xl);
+      line-height: 1.25;
+      color: var(--color-text-primary);
+    }
+  }
+</style>

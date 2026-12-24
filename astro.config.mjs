@@ -31,7 +31,12 @@ export default defineConfig({
     // Redirect old blog listing page to new one
     '/post/': '/blog/',
   },
-  integrations: [sitemap(), pagefind(), mathFont()],
+  // The recipe layouts on trial are for the preview, not for search engines.
+  integrations: [
+    sitemap({ filter: (page) => !page.includes('/recipes/in/') }),
+    pagefind(),
+    mathFont(),
+  ],
   // Enable automatic image optimization
   image: {
     layout: 'constrained',

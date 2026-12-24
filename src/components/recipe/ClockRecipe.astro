@@ -1,0 +1,233 @@
+---
+/**
+ * The recipe told by the clock. The day runs down the page: when each step starts, what
+ * to do, and beside it the notes and pictures that belong to that step.
+ */
+import type { CollectionEntry } from 'astro:content';
+import CookingBar from './CookingBar.astro';
+import DayStrip from './DayStrip.astro';
+import GatherList from './GatherList.astro';
+import RecipeOpening from './RecipeOpening.astro';
+import StageText from './StageText.astro';
+import { formatClock } from '../../lib/recipe';
+import { planRecipe } from '../../lib/recipe-plan';
+import { notesByStep } from '../../lib/recipe-notes';
+
+interface Props {
+  recipe: CollectionEntry<'recipes'>;
+}
+
+const { recipe } = Astro.props;
+const plan = planRecipe(recipe.data);
+const notes = notesByStep(await Astro.slots.render('default'));
+const opening = notes.filter((note) => note.step === undefined);
+const beside = (id: string) => notes.filter((note) => note.step === id);
+const timed = plan.stages.slice(0, -1).every((stage) => stage.minutes > 0);
+---
+
+<article data-recipe-card data-view="steps">
+  <RecipeOpening recipe={recipe} plan={plan} aspectRatio="3/2" />
+  {timed && <div class="day"><DayStrip plan={plan} named /></div>}
+  {opening.map((note) => (
+    <div class="prose foreword" set:html={note.html} />
+  ))}
+
+  <ol class="rc-sheet">
+    {plan.stages.map((stage, index) => <li
+      class:list={['rc-steps-item', { wait: stage.wait }]}
+      id={`step-${stage.id}`}
+      data-stage={index}
+      data-minutes={stage.id === 'ready' ? 0 : stage.minutes}
+      style={`--minutes: ${stage.minutes}`}
+    >
+      <p class="clock">{timed ? formatClock(stage.startsAt) : index + 1}</p>
+      <div class="step">
+        <StageText stage={stage} plan={plan} />
+        <p class="rc-steps-when">
+          {[stage.time, stage.heat?.replaceAll(' ', '\u00a0'), stage.wait && 'hands off']
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      </div>
+      <div class="beside">
+        {index === 0 && <GatherList plan={plan} />}
+        {beside(stage.id).map((note) => (
+          <div class="prose" set:html={note.html} />
+        ))}
+      </div>
+    </li>)}
+  </ol>
+
+  <CookingBar />
+</article>
+
+<script>
+  import '../../scripts/recipe-card';
+</script>
+
+<style>
+  .day {
+    display: none;
+    margin-bottom: 4rem;
+  }
+
+  .foreword {
+    max-width: 38rem;
+    margin-bottom: var(--space-xl);
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The line down the page is the day itself: solid while you work, open while you wait. */
+  .rc-steps-item {
+    --line: var(--color-moss);
+
+    position: relative;
+    display: grid;
+    gap: 0 var(--space-xl);
+    margin: 0;
+    padding: 0 0 var(--space-xl) 1.6rem;
+    scroll-margin-top: 2rem;
+  }
+
+  .rc-steps-item::before {
+    content: '';
+    position: absolute;
+    top: 0.7rem;
+    bottom: -0.7rem;
+    left: 0;
+    width: 5px;
+    background: var(--line);
+  }
+
+  .rc-steps-item.wait::before {
+    background: repeating-linear-gradient(var(--line) 0 2px, transparent 2px 7px);
+  }
+
+  .rc-steps-item:last-child::before {
+    display: none;
+  }
+
+  .rc-steps-item::after {
+    content: '';
+    position: absolute;
+    top: 0.45rem;
+    left: calc(2.5px - 0.45rem);
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 2px solid var(--color-parchment);
+    border-radius: 50%;
+    background: var(--line);
+  }
+
+  .clock {
+    margin: 0;
+    font-size: var(--text-lg);
+    line-height: 1.6;
+    color: var(--color-moss);
+    font-variant-numeric: oldstyle-nums tabular-nums;
+  }
+
+  .rc-steps-when {
+    margin: 0.3rem 0 0;
+    font-size: var(--text-sm);
+    font-style: italic;
+    color: var(--color-text-muted);
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .rc-steps-when:empty {
+    display: none;
+  }
+
+  .rc-steps-item.is-done > * {
+    opacity: 0.5;
+  }
+
+  .rc-steps-item.is-current {
+    --line: var(--color-tansy);
+  }
+
+  .step {
+    align-self: start;
+  }
+
+  .rc-steps-item.is-current .step {
+    background: color-mix(in srgb, var(--color-tansy) 12%, transparent);
+    box-shadow: 0 0 0 0.6rem color-mix(in srgb, var(--color-tansy) 12%, transparent);
+  }
+
+  .beside {
+    margin-top: var(--space-md);
+  }
+
+  .beside:empty {
+    display: none;
+  }
+
+  .beside .prose > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .beside .prose > :global(h2) {
+    margin-bottom: 0.4rem;
+    font-size: var(--text-xl);
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .beside :global(figure:has(img)) {
+    margin: var(--space-md) 0;
+  }
+
+  .beside :global(img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  /* Already beside the text: the notes need no margin of their own. */
+  .beside :global(.margin-note),
+  .foreword :global(.margin-note) {
+    float: none;
+    width: auto;
+    margin: 0.75rem 0;
+  }
+
+  @media (min-width: 60rem) {
+    .day {
+      display: block;
+    }
+
+    /* An hour of waiting is a longer way down the page than ten minutes of kneading. */
+    .rc-steps-item {
+      min-height: calc(var(--minutes) * 0.15rem + 5rem);
+      padding-left: 6.5rem;
+      column-gap: var(--space-xxl);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .rc-steps-item::before {
+      left: 5rem;
+    }
+
+    .rc-steps-item::after {
+      left: calc(5rem + 2.5px - 0.45rem);
+    }
+
+    .clock {
+      position: absolute;
+      left: 0;
+      width: 4rem;
+      text-align: right;
+    }
+
+    .beside {
+      margin-top: 0;
+    }
+  }
+</style>
