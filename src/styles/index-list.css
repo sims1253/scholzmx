@@ -152,7 +152,7 @@
   }
 }
 
-@container desk (38.25rem <= width < 55.5rem) {
+@container desk (36.25rem <= width < 55.5rem) {
   .index-page[data-tabbed] div.nc-grid,
   .research-page .sc-desk {
     grid-template-columns: repeat(2, minmax(0, 1fr));
