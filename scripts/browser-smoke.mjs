@@ -496,6 +496,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),
