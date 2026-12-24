@@ -370,14 +370,6 @@ try {
     }
   }
 
-  await page.goto(baseURL, { waitUntil: 'networkidle0' });
-  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  const theme = await page.$eval('html', (element) => element.dataset.theme);
-  await page.click('#nav-theme-toggle');
-  assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
-  await page.reload({ waitUntil: 'networkidle0' });
-  assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
-
   // The year turns: the date sets the season, the southern half of the world has the
   // opposite one, a page fetches only that season's leaves, and the almanac turns to the
   // next season for the rest of the visit.
@@ -428,6 +420,13 @@ try {
     })
   );
 
+  await page.goto(baseURL, { waitUntil: 'networkidle0' });
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  const theme = await page.$eval('html', (element) => element.dataset.theme);
+  await page.click('#nav-theme-toggle');
+  assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
+  await page.reload({ waitUntil: 'networkidle0' });
+  assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
   await page.click('.image-frame.clickable');
   assert.equal(
     await page.$eval('.image-frame.clickable', (element) => element.getAttribute('aria-pressed')),
