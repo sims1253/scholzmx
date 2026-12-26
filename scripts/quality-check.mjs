@@ -8,7 +8,7 @@ function runScript(script) {
     child.stdout.on('data', (chunk) => chunks.push(chunk));
     child.stderr.on('data', (chunk) => chunks.push(chunk));
     child.once('error', reject);
-    child.once('exit', (code, signal) => {
+    child.once('close', (code, signal) => {
       resolve({
         script,
         code: code ?? 1,
@@ -50,7 +50,7 @@ for (const result of results) {
     console.log('::endgroup::');
   } else {
     console.log(`▸ ${header}`);
-    if (result.code !== 0 && result.output) process.stdout.write(result.output);
+    if (result.output) process.stdout.write(result.output);
   }
   if (result.code !== 0) {
     failed = true;
@@ -58,4 +58,4 @@ for (const result of results) {
   }
 }
 
-if (failed) process.exit(1);
+if (failed) process.exitCode = 1;
