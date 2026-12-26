@@ -37,8 +37,19 @@ else
     echo "Building all blog posts"
 fi
 
-# Create cache directory
+# Create cache directory and temporary workspace for parallel worker logs and R profile
 mkdir -p .blog-cache
+WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+# Let Stan/brms models without an explicit `cores` argument use available cores.
+if [ -z "${R_PROFILE_USER:-}" ]; then
+    cat > "$WORK_DIR/Rprofile" <<'RPROFILE'
+options(mc.cores = max(1L, suppressWarnings(parallel::detectCores()), na.rm = TRUE))
+RPROFILE
+    export R_PROFILE_USER="$WORK_DIR/Rprofile"
+fi
+
 RENDER_INPUT_HASH=$(python3 scripts/render-content.py key --toolchain)
 RENDER_CONFIG="$(pwd)/_quarto.yml"
 
@@ -178,6 +189,7 @@ cached_count=0
 # Function to process a single qmd file
 process_qmd_file() {
     local qmd_file="$1"
+    local status_file="${2:-}"
     local dir=$(dirname "$qmd_file")
 
     if needs_rendering "$qmd_file"; then
@@ -323,9 +335,15 @@ process_qmd_file() {
 
         update_cache "$qmd_file"
         rendered_count=$((rendered_count + 1))
+        if [ -n "$status_file" ]; then
+            echo "rendered" > "$status_file"
+        fi
     else
         echo "Cached: $qmd_file"
         cached_count=$((cached_count + 1))
+        if [ -n "$status_file" ]; then
+            echo "cached" > "$status_file"
+        fi
     fi
 }
 
@@ -338,10 +356,59 @@ if [ -n "$SPECIFIC_FILE" ]; then
     fi
     process_qmd_file "$SPECIFIC_FILE"
 else
-    # Find and render all index.qmd files in the new structure
+    # Find and render all index.qmd files in the new structure (in parallel across posts)
+    qmd_files=()
     while IFS= read -r -d '' qmd_file; do
-        process_qmd_file "$qmd_file"
-    done < <(find src/content/blog -name "index.qmd" -path "*/[0-9][0-9][0-9][0-9]/*/*" -type f -print0)
+        qmd_files+=("$qmd_file")
+    done < <(find src/content/blog -name "index.qmd" -path "*/[0-9][0-9][0-9][0-9]/*/*" -type f -print0 | sort -z)
+
+    max_jobs="${BUILD_BLOG_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)}"
+    if [ "$max_jobs" -gt 4 ]; then
+        max_jobs=4
+    elif [ "$max_jobs" -lt 1 ]; then
+        max_jobs=1
+    fi
+
+    if [ "${#qmd_files[@]}" -le 1 ] || [ "$max_jobs" -eq 1 ]; then
+        for qmd_file in "${qmd_files[@]}"; do
+            process_qmd_file "$qmd_file"
+        done
+    else
+        pids=()
+        logs=()
+        statuses=()
+        in_flight=0
+        for i in "${!qmd_files[@]}"; do
+            log_file="$WORK_DIR/post-$i.log"
+            status_file="$WORK_DIR/post-$i.status"
+            logs+=("$log_file")
+            statuses+=("$status_file")
+            (process_qmd_file "${qmd_files[$i]}" "$status_file") > "$log_file" 2>&1 &
+            pids+=("$!")
+            in_flight=$((in_flight + 1))
+            if [ "$in_flight" -ge "$max_jobs" ]; then
+                wait -n || true
+                in_flight=$((in_flight - 1))
+            fi
+        done
+
+        failed=0
+        for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then
+                failed=1
+            fi
+            cat "${logs[$i]}"
+            if [ -f "${statuses[$i]}" ]; then
+                case "$(cat "${statuses[$i]}")" in
+                    rendered) rendered_count=$((rendered_count + 1)) ;;
+                    cached) cached_count=$((cached_count + 1)) ;;
+                esac
+            fi
+        done
+        if [ "$failed" -ne 0 ]; then
+            exit 1
+        fi
+    fi
 fi
 
 echo "Rendered: $rendered_count, Cached: $cached_count"
