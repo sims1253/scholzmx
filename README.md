@@ -29,7 +29,8 @@ Built with [Astro](https://astro.build) because it lets me write content in Quar
 - `DropCap.astro` - Those decorative first letters you see in posts
 - `IndexFinder.astro` - Search and tag filtering for the blog and recipe indexes
 - `QuoteOfTheDay.astro` - The homepage quote; every new quote opens another tansy flower
-- `Niche.astro` - A niche in the grotto's wall: the writing desk, pantry shelf, workbench and folio on the homepage, each with the newest thing made there, and an empty one on the 404 page
+- `Niche.astro` - A niche in the grotto's wall: the writing desk, pantry shelf, workbench and folio on the homepage, each with the newest thing made there
+- `PixelGrotto.astro` - The grotto in pixels, on `/grotto/` (behind the footer's lantern) and the 404 page (more below)
 - `RecipeCard.astro` - Recipes as data: Michael Chu's recipe table, a step list, and a cooking mode with timers (format in `COMPONENT-USAGE.md`)
 
 Margin notes come from `> margin:` blockquotes in Markdown and are placed by `src/scripts/margin-notes.ts`.
@@ -44,6 +45,11 @@ The light follows the visitor's clock. A small script in the page head sets the 
 
 ### Paper and Print
 The page is rag paper: a faint, neutral-grey tooth tiles under everything. It is a small lossless WebP tile in `public/grotto/`, as are the card stock, tape and mottle grains, so the browser paints a cached image instead of running a noise filter. The seeded `node scripts/draw-paper-grains.mjs` reproduces them. Pictures in posts are pasted in as prints, each with a hairline keyline and, by day, the pressed mark a printer's plate leaves in the sheet. A `---` in a post or recipe becomes a sprig of tansy. The styles live in `src/styles/paper.css`.
+
+### The Pixel Grotto
+`src/lib/pixel/` draws the back of the grotto as pixel art: a fire, a sleeping cat, and the lake and castle outside. It is all code and no image files: `canvas.ts` has the hard pixels and the dithering, `cats.ts` the sprites, and `grotto.ts` the scene, for four times of day and four seasons. The sky keeps the visitor's hour. A worker draws it twelve times a second, so the page itself stays idle, and it stops when nobody is looking. `/grotto/` lets you pick the hour and the season, and listen: `hearth-sound.ts` makes the fire, wind, birds and crickets from noise, only after a click.
+
+The cats have a second home. "Herder of cat herders" on the homepage lets five of them out along the bottom of the window (`cat-herd.ts`). Come at them quickly and they run, slowly and they can be petted; chase all five into the basket to win. Escape sends them home. Under reduced motion they are asleep.
 
 ### Blog Pipeline
 I write posts in Quarto (`.qmd` files) with R code, math, and citations. A build script converts them to markdown with properly optimized images. The whole process is automated in CI. See `QUARTO-TO-ASTRO-PIPELINE.md` for details.

@@ -151,8 +151,8 @@
     </svg>
   </button>
 
-  <div class="lantern-spot" aria-hidden="true">
-    <svg viewBox="0 0 56 72">
+  <a class="lantern-spot" href="/grotto/" aria-label="Sit by the fire">
+    <svg viewBox="0 0 56 72" aria-hidden="true">
       <defs>
         <radialGradient id="ledge-lantern-glow">
           <stop offset="0" stop-color="#ffb347"></stop>
@@ -175,7 +175,7 @@
         <path class="ink-thin" d="M0-2l-2-3M0-2l2-3"></path>
       </g>
     </svg>
-  </div>
+  </a>
 
   <svg class="snail" viewBox="0 0 40 24" aria-hidden="true">
     <path class="ink" d="M4 21c3 1 9 1 16 1h12c3 0 5-2 4-5"></path>
@@ -631,6 +631,8 @@
     right: 0;
     bottom: 0;
     width: 3rem;
+    color: inherit;
+    text-decoration: none;
   }
 
   .lantern-spot svg {

@@ -438,6 +438,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),
@@ -553,6 +557,68 @@ try {
     coffee.wrapWidth - coffee.tableWidth <= 2,
     `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
   );
+  // The pixel grotto draws itself, follows the choices under it and holds still for people
+  // who ask for less motion; the footer's lantern leads to it.
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const sceneShot = async () => (await page.$('.pixel-grotto canvas')).screenshot();
+  const motion = (value) => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }]);
+  await motion('no-preference');
+  await page.goto(baseURL, { waitUntil: 'networkidle0' });
+  assert.ok(await page.$('.lantern-spot[href="/grotto/"]'), 'The lantern should lead to the fire');
+  // The cats come when called, leave on Escape, and are asleep without motion.
+  await page.click('.herder-button');
+  await page.waitForSelector('.cat-herd .basket');
+  assert.equal((await page.$$('.cat-herd .cat')).length, 5);
+  // By keyboard, Enter pets the cat in focus and the arrow keys shoo it into the basket.
+  await page.focus('.cat-herd .cat');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.cat-heart');
+  const note = () => page.$eval('.cat-note', (element) => element.textContent);
+  for (let presses = 0; presses < 60 && !(await note()).startsWith('1 of 5'); presses++) {
+    await page.keyboard.press('ArrowRight');
+    await wait(200);
+  }
+  assert.match(await note(), /^1 of 5/, 'The arrow keys should herd a cat');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$('.cat-herd'), null, 'Escape should send the cats home');
+  assert.ok(
+    await page.evaluate(() => document.activeElement.matches('.herder-button')),
+    'The focus should return to the button'
+  );
+  // Asking for less motion while they are out puts them to sleep.
+  await page.click('.herder-button');
+  await page.waitForSelector('.cat-herd .basket');
+  await motion('reduce');
+  await page.waitForFunction(() =>
+    document.querySelector('.cat-note')?.textContent.includes('asleep')
+  );
+  assert.equal(await page.$('.cat-herd .basket'), null, 'Sleeping cats need no herding');
+  await page.goto(`${baseURL}/grotto/`, { waitUntil: 'networkidle0' });
+  await page.click('.pixel-grotto input[value="summer"]');
+  await page.click('.pixel-grotto input[value="day"]');
+  await page.waitForSelector('.pixel-grotto[data-scene="day summer"]');
+  await wait(500);
+  const summer = await sceneShot();
+  await wait(500);
+  assert.deepEqual(await sceneShot(), summer, 'The scene should hold still without motion');
+  await page.click('.pixel-grotto input[value="winter"]');
+  await wait(500);
+  const winter = await sceneShot();
+  assert.notDeepEqual(winter, summer, 'Winter should look different from summer');
+  await motion('no-preference');
+  await wait(700);
+  assert.notDeepEqual(await sceneShot(), winter, 'The fire should burn');
+  // Should the worker that draws the scene not load, a still picture stands in for it.
+  const lost = await browser.newPage();
+  await lost.setRequestInterception(true);
+  lost.on('request', (request) => {
+    if (request.url().includes('pixel-grotto.worker')) void request.abort();
+    else void request.continue();
+  });
+  await lost.goto(`${baseURL}/grotto/`);
+  await lost.waitForFunction(() => document.querySelector('.scene img')?.naturalWidth > 0);
+  assert.equal(await lost.$('.pixel-grotto.is-live'), null, 'A still picture has no controls');
+  await lost.close();
   // Force lazy images to load before checking their decoded dimensions.
   await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
   await page.$$eval('img', async (images) => {

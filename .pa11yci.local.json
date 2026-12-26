@@ -11,6 +11,7 @@
     "http://127.0.0.1:4321/blog/",
     "http://127.0.0.1:4321/research/",
     "http://127.0.0.1:4321/projects/",
+    "http://127.0.0.1:4321/grotto/",
     "http://127.0.0.1:4321/recipes/hokkaido-dinner-rolls/"
   ]
 }

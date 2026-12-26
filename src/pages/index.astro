@@ -101,8 +101,8 @@ const niches = [
         <DropCap letter="I" variant="personal" color="moss" />'m Maximilian. My best friend once
         painted me a t-shirt that read <em>verspielt und liebenswürdig</em> (playful and endearing)
         and I've yet to find a better description. The best feedback I've ever gotten described me
-        as a <em>herder of cat herders</em> and my music taste has been characterized as being
-        <em>an atmospheric futurist with a nostalgic heart</em>.
+        as a <em id="herder">herder of cat herders</em> and my music taste has been characterized as
+        being <em>an atmospheric futurist with a nostalgic heart</em>.
       </p>
       <p>
         I tend to make things. Software infrastructure that hopefully helps others, harsh vocals and
@@ -134,6 +134,107 @@ const niches = [
     </section>
   </div>
 </BaseLayout>
+
+<script>
+  import '../scripts/herder.ts';
+</script>
+
+{/* The cats are put in by src/scripts/cat-herd.ts, out of reach of scoped styles. */}
+<style is:global>
+  .herder-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline dotted 1.5px var(--color-tansy);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .herder-button:is(:hover, [aria-pressed='true']) {
+    text-decoration-style: solid;
+  }
+
+  /* Only the cats themselves catch the pointer; the page under them stays usable. */
+  .cat-herd {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .cat-herd > * {
+    position: absolute;
+    bottom: 0;
+  }
+
+  .cat-herd :is(.cat, .basket, .cat-heart) {
+    background-size: auto 100%;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+  }
+
+  .cat {
+    left: 0;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    width: calc(24 * var(--px));
+    height: calc(16 * var(--px));
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: manipulation;
+    will-change: transform;
+  }
+
+  .basket {
+    right: 0;
+    width: calc(44 * var(--px));
+    height: calc(10 * var(--px));
+  }
+
+  .basket-back {
+    bottom: calc(9 * var(--px));
+    height: calc(3 * var(--px));
+  }
+
+  .cat-heart {
+    bottom: calc(17 * var(--px));
+    width: calc(7 * var(--px));
+    height: calc(6 * var(--px));
+    animation: cat-heart 1.4s ease-out both;
+  }
+
+  .cat-note {
+    right: var(--space-sm);
+    bottom: calc(24 * var(--px));
+    padding: 0.2em 0.7em;
+    background: var(--paper-sheet, var(--color-surface));
+    box-shadow: 0 2px 8px -3px rgb(4 3 2 / 0.4);
+    font-family: var(--font-heading);
+    font-style: italic;
+    color: var(--color-text-primary);
+  }
+
+  @keyframes cat-heart {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-28px);
+    }
+  }
+
+  @media print {
+    .cat-herd {
+      display: none;
+    }
+  }
+</style>
 
 <style>
   /*
