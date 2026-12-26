@@ -44,10 +44,12 @@ function tilePathOf(image) {
   }
 }
 
+const tileStatsCache = new Map();
+
 // Decode a served pre-rasterized grain tile losslessly so we can verify the faint
 // torchlit tile is the exact same tint at half the alpha strength without 8-bit
 // premultiplied canvas quantization noise.
-async function tileStatsOf(tilePath) {
+async function computeTileStats(tilePath) {
   const response = await fetch(`${baseURL}${tilePath}`);
   assert.equal(response.status, 200, `Missing grain tile: ${tilePath}`);
   const { data, info } = await sharp(Buffer.from(await response.arrayBuffer()))
@@ -76,6 +78,15 @@ async function tileStatsOf(tilePath) {
     meanAlpha: alphaSum / pixels,
     rgb: visible ? [rSum / visible, gSum / visible, bSum / visible] : [0, 0, 0],
   };
+}
+
+function tileStatsOf(tilePath) {
+  let pending = tileStatsCache.get(tilePath);
+  if (!pending) {
+    pending = computeTileStats(tilePath);
+    tileStatsCache.set(tilePath, pending);
+  }
+  return pending;
 }
 
 // Whether one pre-rasterized tile is another at half the alpha strength with the same tint.
@@ -164,27 +175,74 @@ function ruledAlignmentOf(cards) {
   return results;
 }
 
-const baseURL = process.env.SITE_TEST_URL || 'http://127.0.0.1:4321';
-const browser = await puppeteer.launch({
-  headless: true,
-  args: ['--no-sandbox'],
-});
-const errors = [];
-try {
-  const page = await browser.newPage();
+const TOOTH = '/grotto/paper-tooth-';
+const MOTTLE = '/grotto/paper-mottle-';
+
+function toothOf(sheet) {
+  const teeth = sheet.images.flatMap((image, at) => {
+    const tile = tilePathOf(image);
+    return tile?.startsWith(TOOTH) ? [[tile, sheet.sizes[at]]] : [];
+  });
+  return teeth.length === 1 ? teeth[0] : null;
+}
+
+function unexpectedUrls(card) {
+  return [...card.top.images, ...(card.under?.images ?? [])].filter((image) => {
+    if (image.includes('feTurbulence')) return true;
+    const tile = tilePathOf(image);
+    return tile !== null && !tile.startsWith('/grotto/');
+  });
+}
+
+function mottleOf(card) {
+  const at = card.top.images.findIndex((image) => tilePathOf(image)?.startsWith(MOTTLE));
+  return at === -1 ? null : card.top.sizes[at];
+}
+
+function papered(card, tooth) {
+  const teeth = (card.under ? [card.top, card.under] : [card.top]).map(toothOf);
+  return (
+    teeth.every((own) => own && own[0] === tooth && own[1] === '128px 128px') &&
+    unexpectedUrls(card).length === 0 &&
+    (card.tint !== 'aged' || mottleOf(card) === '320px 320px')
+  );
+}
+
+// A card as the check reads it, for when it is off.
+function told(card, tooth) {
+  return {
+    tint: card.tint,
+    teeth: (card.under ? [card.top, card.under] : [card.top]).map((sheet) => {
+      const own = toothOf(sheet);
+      return own && `${own[0] === tooth ? "the desk's tile" : 'another tile'} at ${own[1]}`;
+    }),
+    mottle: card.tint === 'aged' ? mottleOf(card) : undefined,
+    unexpected: unexpectedUrls(card),
+  };
+}
+
+async function gotoReady(page, url) {
+  const response = await page.goto(url, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  return response;
+}
+
+async function createCheckedPage(owner, errors) {
+  const page = await owner.newPage();
   await page.setCacheEnabled(false);
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
-  const blogPaths = [...globSync('**/index.html', { cwd: 'dist/blog' })]
-    .filter((path) => path !== 'index.html')
-    .map((path) => `/blog/${path.replace(/index\.html$/, '')}`);
-  const paths = ['/', '/blog/', '/recipes/', '/research/', '/projects/', ...blogPaths];
-  for (const width of [1440, 1280, 390]) {
+  return page;
+}
+
+async function checkViewport(browser, width, paths, errors, verifiedTilePairs) {
+  const page = await createCheckedPage(browser, errors);
+  try {
     await page.setViewport({ width, height: 844 });
     for (const path of paths) {
-      const response = await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
+      const response = await gotoReady(page, `${baseURL}${path}`);
       assert.equal(response.status(), 200, path);
       assert.ok(await page.title(), `Missing title: ${path}`);
       if (path === '/' && width === 1440) {
@@ -205,44 +263,6 @@ try {
       // pre-rasterized tooth tile, one layer of it and no other, at its own size, whatever
       // else is printed on the sheet; an aged one its mottle too; and so does the sheet
       // under it. None of it runs runtime SVG feTurbulence or fetches external assets.
-      const TOOTH = '/grotto/paper-tooth-';
-      const MOTTLE = '/grotto/paper-mottle-';
-      const toothOf = (sheet) => {
-        const teeth = sheet.images.flatMap((image, at) => {
-          const tile = tilePathOf(image);
-          return tile?.startsWith(TOOTH) ? [[tile, sheet.sizes[at]]] : [];
-        });
-        return teeth.length === 1 ? teeth[0] : null;
-      };
-      const unexpectedUrls = (card) =>
-        [...card.top.images, ...(card.under?.images ?? [])].filter((image) => {
-          if (image.includes('feTurbulence')) return true;
-          const tile = tilePathOf(image);
-          return tile !== null && !tile.startsWith('/grotto/');
-        });
-      const mottleOf = (card) => {
-        const at = card.top.images.findIndex((image) => tilePathOf(image)?.startsWith(MOTTLE));
-        return at === -1 ? null : card.top.sizes[at];
-      };
-      const papered = (card, tooth) => {
-        const teeth = (card.under ? [card.top, card.under] : [card.top]).map(toothOf);
-        return (
-          teeth.every((own) => own && own[0] === tooth && own[1] === '128px 128px') &&
-          unexpectedUrls(card).length === 0 &&
-          (card.tint !== 'aged' || mottleOf(card) === '320px 320px')
-        );
-      };
-      // A card as the check reads it, for when it is off.
-      const told = (card, tooth) => ({
-        tint: card.tint,
-        teeth: (card.under ? [card.top, card.under] : [card.top]).map((sheet) => {
-          const own = toothOf(sheet);
-          return own && `${own[0] === tooth ? "the desk's tile" : 'another tile'} at ${own[1]}`;
-        }),
-        mottle: card.tint === 'aged' ? mottleOf(card) : undefined,
-        unexpected: unexpectedUrls(card),
-      });
-      let checkedDarkHalfStrength = false;
       const was = await page.$eval('html', (element) => element.getAttribute('data-theme'));
       for (const theme of ['light', 'dark']) {
         await page.$eval(
@@ -259,7 +279,9 @@ try {
           `A pre-rasterized tile of the desk's tooth is missing on ${path} at ${width}px, ${theme} by choice: ${JSON.stringify({ whole, faint })}`
         );
         // The faint tile is the desk's torchlit one at half the strength.
-        if (theme === 'dark' && !checkedDarkHalfStrength) {
+        const pairKey = `${whole}|${faint}`;
+        if (theme === 'dark' && !verifiedTilePairs.has(pairKey)) {
+          verifiedTilePairs.add(pairKey);
           const [wholeStats, faintStats] = await Promise.all([
             tileStatsOf(whole),
             tileStatsOf(faint),
@@ -268,7 +290,6 @@ try {
             halfStrength(faintStats, wholeStats),
             `The desk's faint tile is not its torchlit one at half the strength on ${path} at ${width}px: ${JSON.stringify({ wholeStats, faintStats })}`
           );
-          checkedDarkHalfStrength = true;
         }
         // The tooth a sheet carries is the desk's own: its tile by day, its faint one by
         // torchlight.
@@ -368,206 +389,239 @@ try {
         `Writing misaligned on ${path} at ${width}px: ${JSON.stringify(lined)}`
       );
     }
+  } finally {
+    await page.close();
   }
+}
 
-  await page.goto(baseURL, { waitUntil: 'networkidle0' });
-  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  const theme = await page.$eval('html', (element) => element.dataset.theme);
-  await page.click('#nav-theme-toggle');
-  assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
-  await page.reload({ waitUntil: 'networkidle0' });
-  assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
-  await page.click('.image-frame.clickable');
-  assert.equal(
-    await page.$eval('.image-frame.clickable', (element) => element.getAttribute('aria-pressed')),
-    'true'
-  );
-
-  for (const [path, term, prefix] of [
-    ['/blog/', 'coala', '/blog/'],
-    ['/recipes/', 'coffee', '/recipes/'],
-  ]) {
-    const requested = [];
-    const track = (request) => requested.push(request.url());
-    page.on('request', track);
-    await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
-    page.off('request', track);
-    // Vite names the emitted Pagefind UI assets ui.<hash>.css and ui-core.<hash>.js.
-    const pagefindAsset = /pagefind|\/_astro\/ui[.-]/i;
+async function checkInteractions(browser, errors) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await createCheckedPage(context, errors);
+    await page.setViewport({ width: 390, height: 844 });
+    await gotoReady(page, baseURL);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    const theme = await page.$eval('html', (element) => element.dataset.theme);
+    await page.click('#nav-theme-toggle');
+    assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
+    await page.reload({ waitUntil: 'load' });
+    assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
+    await page.click('.image-frame.clickable');
     assert.equal(
-      requested.filter((url) => pagefindAsset.test(url)).length,
-      0,
-      `Pagefind should stay unloaded until search is interacted with on ${path}: ${requested.filter((url) => pagefindAsset.test(url)).join(', ')}`
-    );
-    assert.equal(
-      await page.$eval('[data-search-options]', (el) => el.dataset.searchReady ?? ''),
-      '',
-      `Pagefind UI should not mount before interaction on ${path}`
+      await page.$eval('.image-frame.clickable', (element) => element.getAttribute('aria-pressed')),
+      'true'
     );
 
-    // On /blog/, delay the lazy Pagefind chunk so we explicitly exercise typing into the
-    // placeholder input while the bundle loads and verify value, focus, selection, and
-    // results carry over cleanly onto the mounted Pagefind input.
-    if (path === '/blog/') {
-      let releaseChunk;
-      const heldChunk = new Promise((resolve) => {
-        releaseChunk = resolve;
-      });
-      let held = false;
-      await page.setRequestInterception(true);
-      const intercept = (request) => {
-        if (!held && /\/_astro\/.*\.js$/i.test(request.url())) {
-          held = true;
-          void heldChunk.then(() => request.continue());
-          return;
+    for (const [path, term, prefix] of [
+      ['/blog/', 'coala', '/blog/'],
+      ['/recipes/', 'coffee', '/recipes/'],
+    ]) {
+      const requested = [];
+      const track = (request) => requested.push(request.url());
+      page.on('request', track);
+      await gotoReady(page, `${baseURL}${path}`);
+      page.off('request', track);
+      // Vite names the emitted Pagefind UI assets ui.<hash>.css and ui-core.<hash>.js.
+      const pagefindAsset = /pagefind|\/_astro\/ui[.-]/i;
+      assert.equal(
+        requested.filter((url) => pagefindAsset.test(url)).length,
+        0,
+        `Pagefind should stay unloaded until search is interacted with on ${path}: ${requested.filter((url) => pagefindAsset.test(url)).join(', ')}`
+      );
+      assert.equal(
+        await page.$eval('[data-search-options]', (el) => el.dataset.searchReady ?? ''),
+        '',
+        `Pagefind UI should not mount before interaction on ${path}`
+      );
+
+      // On /blog/, delay the lazy Pagefind chunk so we explicitly exercise typing into the
+      // placeholder input while the bundle loads and verify value, focus, selection, and
+      // results carry over cleanly onto the mounted Pagefind input.
+      if (path === '/blog/') {
+        let releaseChunk;
+        const heldChunk = new Promise((resolve) => {
+          releaseChunk = resolve;
+        });
+        let held = false;
+        await page.setRequestInterception(true);
+        const intercept = (request) => {
+          if (!held && /\/_astro\/.*\.js$/i.test(request.url())) {
+            held = true;
+            void heldChunk.then(() => request.continue());
+            return;
+          }
+          void request.continue();
+        };
+        page.on('request', intercept);
+        try {
+          const isOpen = await page.$eval('details.finder-search', (el) => el.open);
+          if (!isOpen) await page.click('details.finder-search > summary');
+          await page.waitForSelector('[data-search-placeholder]');
+          await page.$eval(
+            '[data-search-placeholder]',
+            (input, value) => {
+              input.focus();
+              input.value = value;
+              input.setSelectionRange(2, value.length);
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+            term
+          );
+          assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
+          assert.notEqual(
+            await page.$eval('.nc-item', (card) => card.style.display),
+            'none',
+            `The index should stay visible while Pagefind loads on ${path}`
+          );
+          releaseChunk();
+          await page.waitForSelector('[data-search-options][data-search-ready="true"]');
+          const handedOff = await page.$eval('.pagefind-ui__search-input', (input) => ({
+            value: input.value,
+            focused: document.activeElement === input,
+            selectionStart: input.selectionStart,
+            selectionEnd: input.selectionEnd,
+          }));
+          assert.deepEqual(
+            handedOff,
+            { value: term, focused: true, selectionStart: 2, selectionEnd: term.length },
+            `Placeholder search handoff lost state on ${path}: ${JSON.stringify(handedOff)}`
+          );
+        } finally {
+          releaseChunk();
+          page.off('request', intercept);
+          await page.setRequestInterception(false);
         }
-        void request.continue();
-      };
-      page.on('request', intercept);
-      try {
+      } else {
+        // Open folded search disclosures as a visitor would, or focus the open placeholder.
         const isOpen = await page.$eval('details.finder-search', (el) => el.open);
-        if (!isOpen) await page.click('details.finder-search > summary');
-        await page.waitForSelector('[data-search-placeholder]');
+        if (!isOpen) {
+          await page.click('details.finder-search > summary');
+        } else {
+          await page.focus('.pagefind-ui__search-input');
+        }
+        await page.waitForSelector('[data-search-options][data-search-ready="true"]');
+        await page.waitForSelector('.pagefind-ui__search-input');
+        // A first input event also covers paste, which does not emit keyup.
         await page.$eval(
-          '[data-search-placeholder]',
+          '.pagefind-ui__search-input',
           (input, value) => {
-            input.focus();
             input.value = value;
-            input.setSelectionRange(2, value.length);
             input.dispatchEvent(new Event('input', { bubbles: true }));
           },
           term
         );
-        assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
-        assert.notEqual(
-          await page.$eval('.nc-item', (card) => card.style.display),
-          'none',
-          `The index should stay visible while Pagefind loads on ${path}`
-        );
-        releaseChunk();
-        await page.waitForSelector('[data-search-options][data-search-ready="true"]');
-        const handedOff = await page.$eval('.pagefind-ui__search-input', (input) => ({
-          value: input.value,
-          focused: document.activeElement === input,
-          selectionStart: input.selectionStart,
-          selectionEnd: input.selectionEnd,
-        }));
-        assert.deepEqual(
-          handedOff,
-          { value: term, focused: true, selectionStart: 2, selectionEnd: term.length },
-          `Placeholder search handoff lost state on ${path}: ${JSON.stringify(handedOff)}`
-        );
-      } finally {
-        releaseChunk();
-        page.off('request', intercept);
-        await page.setRequestInterception(false);
+        if (path === '/recipes/') {
+          assert.equal(await page.$eval('.nc-item', (card) => card.style.display), 'none');
+        }
       }
-    } else {
-      // Open folded search disclosures as a visitor would, or focus the open placeholder.
-      const isOpen = await page.$eval('details.finder-search', (el) => el.open);
-      if (!isOpen) {
-        await page.click('details.finder-search > summary');
-      } else {
-        await page.focus('.pagefind-ui__search-input');
-      }
-      await page.waitForSelector('[data-search-options][data-search-ready="true"]');
-      await page.waitForSelector('.pagefind-ui__search-input');
-      // A first input event also covers paste, which does not emit keyup.
-      await page.$eval(
-        '.pagefind-ui__search-input',
-        (input, value) => {
-          input.value = value;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-        },
-        term
+      await page.waitForSelector('.pagefind-ui__result-link');
+      const links = await page.$$eval('.pagefind-ui__result-link', (elements) =>
+        elements.map((element) => element.getAttribute('href'))
       );
-      if (path === '/recipes/') {
-        assert.equal(await page.$eval('.nc-item', (card) => card.style.display), 'none');
-      }
+      assert.ok(
+        links.every((link) => link.startsWith(prefix)),
+        `Search escaped ${prefix}: ${links.join(', ')}`
+      );
     }
-    await page.waitForSelector('.pagefind-ui__result-link');
-    const links = await page.$$eval('.pagefind-ui__result-link', (elements) =>
-      elements.map((element) => element.getAttribute('href'))
-    );
-    assert.ok(
-      links.every((link) => link.startsWith(prefix)),
-      `Search escaped ${prefix}: ${links.join(', ')}`
-    );
-  }
 
-  // A recipe opens on the table where the table fits, and on the steps elsewhere, without
-  // duplicating both views at once. Selecting a table cell reveals its step details, and
-  // switching to Steps shows the full list.
-  for (const [width, view] of [
-    [1440, 'table'],
-    [390, 'steps'],
-  ]) {
-    await page.setViewport({ width, height: 844 });
-    await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
-    const opened = await page.$eval('[data-recipe-card]', (card) => ({
-      view: card.dataset.view,
-      checked: card.querySelector('input[name="rc-view"]:checked')?.value,
-      table: card.querySelector('.rc-table-frame').getClientRects().length > 0,
-      steps: card.querySelector('.rc-steps-view').getClientRects().length > 0,
-      hidden:
-        card.querySelector('.rc-table-wrap').scrollWidth -
-        card.querySelector('.rc-table-wrap').clientWidth,
-    }));
-    assert.equal(opened.view, view, `Recipe view at ${width}px`);
-    assert.equal(opened.checked, view, `Recipe view control at ${width}px`);
-    if (view === 'table') {
-      assert.ok(opened.table, `Table must show at ${width}px`);
-      assert.ok(!opened.steps, `Steps must stay hidden in table view at ${width}px`);
-      assert.ok(opened.hidden <= 1, 'The opening table must not scroll');
-      await page.click('.rc-step[data-stage="1"] .rc-cell-btn');
-      const peek = await page.$eval('[data-rc-peek]', (panel) => ({
-        visible: !panel.hidden,
-        detail: panel.querySelector('[data-rc-peek-detail]')?.textContent?.trim(),
-      }));
-      assert.ok(peek.visible && peek.detail, 'Selecting a table cell should reveal step details');
-      await page.click('label:has(input[name="rc-view"][value="steps"])');
-      const switched = await page.$eval('[data-recipe-card]', (card) => ({
+    // A recipe opens on the table where the table fits, and on the steps elsewhere, without
+    // duplicating both views at once. Selecting a table cell reveals its step details, and
+    // switching to Steps shows the full list.
+    for (const [width, view] of [
+      [1440, 'table'],
+      [390, 'steps'],
+    ]) {
+      await page.setViewport({ width, height: 844 });
+      await gotoReady(page, `${baseURL}/recipes/hokkaido-dinner-rolls/`);
+      const opened = await page.$eval('[data-recipe-card]', (card) => ({
         view: card.dataset.view,
+        checked: card.querySelector('input[name="rc-view"]:checked')?.value,
         table: card.querySelector('.rc-table-frame').getClientRects().length > 0,
         steps: card.querySelector('.rc-steps-view').getClientRects().length > 0,
+        hidden:
+          card.querySelector('.rc-table-wrap').scrollWidth -
+          card.querySelector('.rc-table-wrap').clientWidth,
       }));
-      assert.equal(switched.view, 'steps');
-      assert.ok(
-        !switched.table && switched.steps,
-        'Switching to Steps must trade places with Table'
-      );
-    } else {
-      assert.ok(!opened.table, `Table must stay hidden at ${width}px`);
-      assert.ok(opened.steps, `The step list must show at ${width}px`);
+      assert.equal(opened.view, view, `Recipe view at ${width}px`);
+      assert.equal(opened.checked, view, `Recipe view control at ${width}px`);
+      if (view === 'table') {
+        assert.ok(opened.table, `Table must show at ${width}px`);
+        assert.ok(!opened.steps, `Steps must stay hidden in table view at ${width}px`);
+        assert.ok(opened.hidden <= 1, 'The opening table must not scroll');
+        await page.click('.rc-step[data-stage="1"] .rc-cell-btn');
+        const peek = await page.$eval('[data-rc-peek]', (panel) => ({
+          visible: !panel.hidden,
+          detail: panel.querySelector('[data-rc-peek-detail]')?.textContent?.trim(),
+        }));
+        assert.ok(peek.visible && peek.detail, 'Selecting a table cell should reveal step details');
+        await page.click('label:has(input[name="rc-view"][value="steps"])');
+        const switched = await page.$eval('[data-recipe-card]', (card) => ({
+          view: card.dataset.view,
+          table: card.querySelector('.rc-table-frame').getClientRects().length > 0,
+          steps: card.querySelector('.rc-steps-view').getClientRects().length > 0,
+        }));
+        assert.equal(switched.view, 'steps');
+        assert.ok(
+          !switched.table && switched.steps,
+          'Switching to Steps must trade places with Table'
+        );
+      } else {
+        assert.ok(!opened.table, `Table must stay hidden at ${width}px`);
+        assert.ok(opened.steps, `The step list must show at ${width}px`);
+      }
     }
+    await page.setViewport({ width: 1440, height: 844 });
+    await gotoReady(page, `${baseURL}/recipes/pour-over-coffee/`);
+    const coffee = await page.$eval('[data-recipe-card]', (card) => ({
+      view: card.dataset.view,
+      tableWidth: card.querySelector('.rc-table').getBoundingClientRect().width,
+      wrapWidth: card.querySelector('.rc-table-wrap').getBoundingClientRect().width,
+    }));
+    assert.equal(coffee.view, 'table');
+    assert.ok(
+      coffee.wrapWidth - coffee.tableWidth <= 2,
+      `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
+    );
+    // Force lazy images to load before checking their decoded dimensions.
+    await gotoReady(page, `${baseURL}/recipes/hokkaido-dinner-rolls/`);
+    await page.$$eval('img', async (images) => {
+      for (const image of images) {
+        image.loading = 'eager';
+        await image.decode();
+      }
+    });
+    const socialImage = await page.$eval('meta[property="og:image"]', (element) => element.content);
+    assert.equal(new URL(socialImage).origin, site);
+    const imageResponse = await fetch(`${baseURL}${new URL(socialImage).pathname}`);
+    assert.equal(imageResponse.status, 200, 'Social image must exist in the build');
+    await Promise.all(
+      ['/rss.xml', '/sitemap-index.xml', '/sitemap-0.xml'].map(async (path) => {
+        assert.equal((await fetch(`${baseURL}${path}`)).status, 200, path);
+      })
+    );
+  } finally {
+    await context.close();
   }
-  await page.setViewport({ width: 1440, height: 844 });
-  await page.goto(`${baseURL}/recipes/pour-over-coffee/`, { waitUntil: 'networkidle0' });
-  const coffee = await page.$eval('[data-recipe-card]', (card) => ({
-    view: card.dataset.view,
-    tableWidth: card.querySelector('.rc-table').getBoundingClientRect().width,
-    wrapWidth: card.querySelector('.rc-table-wrap').getBoundingClientRect().width,
-  }));
-  assert.equal(coffee.view, 'table');
-  assert.ok(
-    coffee.wrapWidth - coffee.tableWidth <= 2,
-    `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
-  );
-  // Force lazy images to load before checking their decoded dimensions.
-  await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
-  await page.$$eval('img', async (images) => {
-    for (const image of images) {
-      image.loading = 'eager';
-      await image.decode();
-    }
-  });
-  const socialImage = await page.$eval('meta[property="og:image"]', (element) => element.content);
-  assert.equal(new URL(socialImage).origin, site);
-  const imageResponse = await fetch(`${baseURL}${new URL(socialImage).pathname}`);
-  assert.equal(imageResponse.status, 200, 'Social image must exist in the build');
-  for (const path of ['/rss.xml', '/sitemap-index.xml', '/sitemap-0.xml']) {
-    assert.equal((await fetch(`${baseURL}${path}`)).status, 200, path);
-  }
+}
+
+const baseURL = process.env.SITE_TEST_URL || 'http://127.0.0.1:4321';
+const browser = await puppeteer.launch({
+  headless: true,
+  args: ['--no-sandbox'],
+});
+const errors = [];
+try {
+  const blogPaths = [...globSync('**/index.html', { cwd: 'dist/blog' })]
+    .filter((path) => path !== 'index.html')
+    .map((path) => `/blog/${path.replace(/index\.html$/, '')}`);
+  const paths = ['/', '/blog/', '/recipes/', '/research/', '/projects/', ...blogPaths];
+  const verifiedTilePairs = new Set();
+  await Promise.all([
+    ...[1440, 1280, 390].map((width) =>
+      checkViewport(browser, width, paths, errors, verifiedTilePairs)
+    ),
+    checkInteractions(browser, errors),
+  ]);
   assert.deepEqual(errors, [], 'Browser errors or failed asset requests');
   console.log(
     'Browser smoke checks passed: routes, mobile layout, theme, images, search, RSS, sitemap.'
