@@ -106,10 +106,25 @@ export function initThemeToggle(): void {
   }
 
   // The day moves on while the page is open: shadows turn, and at dusk torchlight comes on.
-  setInterval(() => {
+  const catchUp = () => {
     window.grottoSky?.();
     applyTheme(getEffectiveTheme());
-  }, 5 * 60_000);
+  };
+  setInterval(catchUp, 5 * 60_000);
+
+  // A page prepared before the click, or kept for the back button, may have missed the
+  // candle being lit or blown out on the page in front of it.
+  document.addEventListener('prerenderingchange', catchUp);
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    try {
+      // Storage knows of the later choice; this page's memory only stands in without it.
+      if (localStorage.getItem(KEY)) delete window.grottoTorch;
+    } catch {
+      // Without storage, what this page remembers is all there is.
+    }
+    catchUp();
+  });
 }
 
 // Auto-initialize

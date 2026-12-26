@@ -24,7 +24,6 @@ const { type, noun, count, tags, jumps } = Astro.props;
 // links on the cards filter either way.
 const long = count > 12;
 const showJumps = jumps && jumps.length > 1;
-const indexPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 ---
 
 <div class:list={['index-finder', { 'is-short': !long }]} data-index-finder data-noun={noun}>
@@ -78,7 +77,7 @@ const indexPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 
   <p class="finder-filter">
     <span class="finder-status" data-filter-status aria-live="polite"></span>
-    <a class="finder-clear" href={indexPath}>Show all {noun}</a>
+    <a class="finder-clear" href={Astro.url.pathname}>Show all {noun}</a>
   </p>
 </div>
 

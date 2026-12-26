@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { globSync } from 'node:fs';
+import { createServer } from 'node:http';
 import puppeteer from 'puppeteer';
 import sharp from 'sharp';
 import { site } from './address-check.mjs';
@@ -377,6 +378,63 @@ try {
   assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
   await page.reload({ waitUntil: 'networkidle0' });
   assert.notEqual(await page.$eval('html', (element) => element.dataset.theme), theme);
+
+  // Resting on a link prepares its page before the click, and a candle lit in between is lit
+  // there too. DevTools does not show a page being prepared, so the pages come through a
+  // small proxy that has each one report, in the storage they share, that it was prepared
+  // and has read its light.
+  {
+    const report = `<script>addEventListener('load', () => {
+      if (document.prerendering) localStorage.setItem('prepared', document.documentElement.dataset.theme);
+    });</script>`;
+    const proxy = createServer(async (request, response) => {
+      try {
+        const answer = await fetch(new URL(request.url, baseURL));
+        const type = answer.headers.get('content-type') ?? '';
+        const body = Buffer.from(await answer.arrayBuffer());
+        response.writeHead(answer.status, { 'content-type': type });
+        response.end(type.includes('text/html') ? body.toString() + report : body);
+      } catch {
+        response.writeHead(502).end();
+      }
+    });
+    await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    const context = await browser.createBrowserContext();
+    const visit = await context.newPage();
+    await visit.setViewport({ width: 1280, height: 900 });
+    await visit.goto(`http://127.0.0.1:${proxy.address().port}/`, { waitUntil: 'networkidle0' });
+    const themeOf = () => visit.$eval('html', (element) => element.dataset.theme);
+    const link = '.nav-link[href="/blog/"]';
+    await visit.hover(link);
+    await visit.waitForFunction(() => localStorage.getItem('prepared') !== null);
+    const before = await themeOf();
+    assert.equal(
+      await visit.evaluate(() => localStorage.getItem('prepared')),
+      before,
+      'The page should be prepared in the light of the moment'
+    );
+    // Pressed from the keyboard, so that the pointer stays on the link.
+    await visit.focus('#nav-theme-toggle');
+    await visit.keyboard.press('Enter');
+    await visit.waitForFunction(
+      (before) => document.documentElement.dataset.theme !== before,
+      {},
+      before
+    );
+    const chosen = await themeOf();
+    // The cross-fade lies over the page and takes no clicks.
+    await visit.evaluate(() => document.activeViewTransition?.finished.then(() => null));
+    await Promise.all([visit.waitForNavigation({ waitUntil: 'load' }), visit.click(link)]);
+    assert.ok(
+      await visit.evaluate(() => performance.getEntriesByType('navigation')[0].activationStart > 0),
+      'Resting on a link should prepare its page'
+    );
+    assert.equal(await themeOf(), chosen, 'A prepared page should open in the light last chosen');
+    await context.close();
+    proxy.closeAllConnections();
+    proxy.close();
+  }
+
   await page.click('.image-frame.clickable');
   assert.equal(
     await page.$eval('.image-frame.clickable', (element) => element.getAttribute('aria-pressed')),
@@ -438,6 +496,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),

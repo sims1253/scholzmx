@@ -85,10 +85,10 @@ const structuredData = post
     : undefined;
 
 const sections = [
-  { href: '/blog', label: 'Blog' },
-  { href: '/projects', label: 'Projects' },
-  { href: '/recipes', label: 'Recipes' },
-  { href: '/research', label: 'Research' },
+  { href: '/blog/', label: 'Blog' },
+  { href: '/projects/', label: 'Projects' },
+  { href: '/recipes/', label: 'Recipes' },
+  { href: '/research/', label: 'Research' },
 ];
 
 const isHome = currentPath === '/';
@@ -194,6 +194,21 @@ const warmFonts = [
 
     <slot name="head" />
 
+    {/* Resting the pointer on a link prepares that page, so the click opens it at once.
+        Browsers without speculation rules ignore this, and those that have them hold back
+        on Save-Data and low battery. Only pages: files and feeds have a dot in their name. */}
+    <script
+      is:inline
+      type="speculationrules"
+      set:html={JSON.stringify({
+        prerender: [
+          {
+            where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/*.*' } }] },
+            eagerness: 'moderate',
+          },
+        ],
+      })}
+    />
     {/* The first paint needs one face on personal pages and two on serious ones; everything
         else (italics, bold, code, initials, maths) loads when the page sets text in it. */}
     {criticalFonts.map((href) => (
@@ -201,9 +216,11 @@ const warmFonts = [
     ))}
     {/* Once the page has loaded and the browser is idle, fetch at low priority the faces
         the next page is likely to need, so it paints in them straight away. Not on
-        Save-Data or a slow connection. */}
+        Save-Data or a slow connection, nor where the speculation rules above prepare the
+        next page, fonts included. */}
     <script is:inline define:vars={{ warmFonts }}>
       addEventListener('load', () => {
+        if (HTMLScriptElement.supports?.('speculationrules')) return;
         const net = navigator.connection;
         if (net && (net.saveData || /2g|3g/.test(net.effectiveType))) return;
         (window.requestIdleCallback ?? setTimeout)(() => {
