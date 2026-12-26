@@ -1,0 +1,13 @@
+---
+/** Text whose braced amounts, "up to {180 ml}", scale with the recipe. */
+import { splitAmounts } from '../../lib/recipe';
+import Quantity from './Quantity.astro';
+
+interface Props {
+  text: string;
+}
+---
+
+{splitAmounts(Astro.props.text).map((part) =>
+  part.kind === 'text' ? part.text : <Quantity amount={part.amount} unit={part.unit} />
+)}

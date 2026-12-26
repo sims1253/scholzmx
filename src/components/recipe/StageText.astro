@@ -1,0 +1,105 @@
+---
+/**
+ * What one stage says: its name, what goes in, what to do, and what to do meanwhile.
+ * The class names are the ones src/scripts/recipe-card.ts reads cooking mode from.
+ */
+import Series from '../Series.astro';
+import Quantity from './Quantity.astro';
+import type { RecipePlan, Stage } from '../../lib/recipe-plan';
+
+interface Props {
+  stage: Stage;
+  plan: RecipePlan;
+}
+
+const { stage, plan } = Astro.props;
+const tools = plan.equipment.map((item) => ({ text: item.name }));
+const toolsDoubled = plan.equipment.map((item) => ({ text: item.doubled ?? item.name }));
+const gearChanges = plan.equipment.some((item) => item.doubled);
+// A step that only takes the last one's result has nothing new to say about it.
+const fresh = stage.inputs.some((input) => input.ingredient);
+---
+
+<h3 class="rc-steps-do">{stage.title}</h3>
+{stage.inputs.length > 0 && <ul class:list={['rc-uses', { carried: !fresh }]}>
+  {stage.inputs.map((input) => <li>
+    <span class="rc-uses-qty">{input.ingredient && <Quantity {...input.ingredient} />}</span>
+    <span class:list={['rc-uses-name', { made: !input.ingredient }]}>{input.text}</span>
+  </li>)}
+</ul>}
+{stage.detail && <p class="rc-steps-detail">{stage.detail}</p>}
+{stage.id === 'ready' && <div class="rc-steps-detail">
+  {tools.length > 0 && <p data-hide-doubled={gearChanges ? '' : undefined}>
+    Set out <Series items={tools} last="and" />.
+  </p>}
+  {gearChanges && <p data-show-doubled hidden>
+    Set out <Series items={toolsDoubled} last="and" />.
+  </p>}
+  {plan.prepWork.length > 0 && <ul class="prep">
+    {plan.prepWork.map((ingredient) => <li>
+      <strong>{ingredient.name}:</strong> {ingredient.prep}
+    </li>)}
+  </ul>}
+</div>}
+{stage.meanwhile.map((task) => <p class="rc-steps-meanwhile"><span>Meanwhile:</span> {task}</p>)}
+
+<style>
+  h3 {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  /* What goes in reads as a line, "400 g flour · 75 g brown sugar", amounts in bold. */
+  .rc-uses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+    margin: 0.1rem 0 0.35rem;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-secondary);
+  }
+
+  .rc-uses.carried {
+    display: none;
+  }
+
+  .rc-uses li {
+    margin: 0;
+  }
+
+  .rc-uses-qty {
+    font-weight: 600;
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .made {
+    font-style: italic;
+  }
+
+  .rc-steps-detail,
+  .rc-steps-detail p,
+  .rc-steps-meanwhile {
+    margin: 0.2rem 0 0;
+  }
+
+  .prep {
+    margin: 0.2rem 0 0;
+    padding-left: 1.1rem;
+  }
+
+  .prep li {
+    margin: 0;
+  }
+
+  .rc-steps-meanwhile {
+    font-style: italic;
+  }
+
+  .rc-steps-meanwhile span {
+    color: var(--color-ochre);
+  }
+</style>

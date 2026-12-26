@@ -438,6 +438,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),
@@ -541,6 +545,40 @@ try {
       assert.ok(opened.steps, `The step list must show at ${width}px`);
     }
   }
+  // Margin notes stand in the right margin: clear of the text, inside the window, and wide
+  // enough to read. The posts that have some are rendered by Quarto, which a local build
+  // may lack, so a plain post is given one.
+  for (const path of ['/blog/2017/gsoc_postmortem_1/', '/recipes/hokkaido-dinner-rolls/']) {
+    for (const width of [1440, 1920]) {
+      await page.setViewport({ width, height: 844 });
+      await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
+      await page.evaluate(() => {
+        const text = document.querySelector('.post-body');
+        if (!text || text.querySelector('.margin-note')) return;
+        const note = document.createElement('aside');
+        note.className = 'margin-note';
+        note.innerHTML = '<p>A note of a few words, set beside the text.</p>';
+        text.prepend(note);
+      });
+      const notes = await page.$$eval('.margin-note', (elements) =>
+        elements.map((element) => {
+          const note = element.getBoundingClientRect();
+          return {
+            width: note.width,
+            gap: note.left - element.parentElement.getBoundingClientRect().right,
+            spare: document.documentElement.clientWidth - note.right,
+          };
+        })
+      );
+      assert.ok(notes.length > 0, `${path} must have a margin note`);
+      for (const note of notes) {
+        const where = `${path} at ${width}px: ${JSON.stringify(note)}`;
+        assert.ok(note.width >= 140, `Margin note too narrow, ${where}`);
+        assert.ok(note.gap >= 0, `Margin note covers the text, ${where}`);
+        assert.ok(note.spare >= 0, `Margin note leaves the window, ${where}`);
+      }
+    }
+  }
   await page.setViewport({ width: 1440, height: 844 });
   await page.goto(`${baseURL}/recipes/pour-over-coffee/`, { waitUntil: 'networkidle0' });
   const coffee = await page.$eval('[data-recipe-card]', (card) => ({
@@ -553,6 +591,36 @@ try {
     coffee.wrapWidth - coffee.tableWidth <= 2,
     `Short recipe table should fill its card (${coffee.tableWidth} vs ${coffee.wrapWidth})`
   );
+  // The recipe layouts on trial: each fits its window, scales, and cooks with a timer.
+  for (const layout of ['spread', 'clock', 'bench']) {
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewport({ width, height: 844 });
+      for (const recipe of ['', 'hokkaido-dinner-rolls/', 'pour-over-coffee/']) {
+        const path = `/recipes/in/${layout}/${recipe}`;
+        await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
+        const spill = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        assert.ok(spill <= 0, `${path} is ${spill}px too wide at ${width}px`);
+      }
+    }
+    await page.goto(`${baseURL}/recipes/in/${layout}/hokkaido-dinner-rolls/`, {
+      waitUntil: 'networkidle0',
+    });
+    await page.click('label:has(input[name="rc-scale"][value="2"])');
+    await page.click('[data-rc-start]');
+    await page.click('[data-rc-next]');
+    await page.click('[data-rc-timer]');
+    const cooking = await page.evaluate(() => ({
+      count: document.querySelector('[data-rc-count]').textContent,
+      squash: document.querySelector('.rc-steps-item.is-current .rc-qty').textContent,
+      left: document.querySelector('[data-rc-countdown-time]').textContent,
+    }));
+    assert.equal(cooking.count, 'Step 2 of 9', `Cooking in ${layout}`);
+    assert.equal(cooking.squash, '700 g', `Doubling in ${layout}`);
+    assert.match(cooking.left, /^2[45]:\d\d$/, `Timer in ${layout}`);
+    await page.click('[data-rc-stop]');
+  }
   // Force lazy images to load before checking their decoded dimensions.
   await page.goto(`${baseURL}/recipes/hokkaido-dinner-rolls/`, { waitUntil: 'networkidle0' });
   await page.$$eval('img', async (images) => {

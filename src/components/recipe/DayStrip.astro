@@ -1,0 +1,99 @@
+---
+/**
+ * A recipe's day at a glance: a strip as long as the recipe takes, plain where you work
+ * and hatched where you can walk away.
+ */
+import { formatClock } from '../../lib/recipe';
+import type { RecipePlan } from '../../lib/recipe-plan';
+
+interface Props {
+  plan: RecipePlan;
+  /** Minutes the full width stands for, so several strips share one scale. */
+  scale?: number;
+  /** Name each step on the strip and link to it. */
+  named?: boolean;
+}
+
+const { plan, scale = plan.total, named = false } = Astro.props;
+const timed = plan.stages.filter((stage) => stage.minutes > 0);
+const share = (minutes: number) => `${((100 * minutes) / scale).toFixed(3)}%`;
+---
+
+<div class="strip" aria-hidden={named ? undefined : 'true'}>
+  {timed.map((stage) => {
+    const place = `left: ${share(stage.startsAt)}; width: ${share(stage.minutes)}`;
+    return named ? (
+      <a
+        href={`#step-${stage.id}`}
+        class:list={['span', { wait: stage.wait, brief: stage.minutes / scale < 0.09 }]}
+        style={place}
+        aria-label={`${stage.title}, ${stage.time}`}
+      >
+        <span class="name">{stage.title}</span>
+        <span class="at">{formatClock(stage.startsAt)}</span>
+      </a>
+    ) : (
+      <span class:list={['span', { wait: stage.wait }]} style={place} />
+    );
+  })}
+</div>
+
+<style>
+  .strip {
+    position: relative;
+    height: 2.6rem;
+    border-block: 1px solid var(--rule-ink);
+  }
+
+  .span {
+    position: absolute;
+    inset-block: 0;
+    display: block;
+    min-width: 3px;
+    border-right: 1px solid var(--color-parchment);
+    background: color-mix(in srgb, var(--color-moss) 55%, var(--color-parchment));
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  .wait {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-moss) 38%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+  }
+
+  a.span:hover {
+    background-color: color-mix(in srgb, var(--color-tansy) 40%, var(--color-parchment));
+  }
+
+  .name,
+  .at {
+    position: absolute;
+    left: 0;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .name {
+    top: 50%;
+    left: 0.6rem;
+    padding-inline: 0.3rem;
+    background: var(--color-parchment);
+    translate: 0 -50%;
+  }
+
+  .at {
+    top: calc(100% + 0.25rem);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    font-variant-numeric: oldstyle-nums tabular-nums;
+  }
+
+  /* Too short to write on; the step itself, further down, says what it is. */
+  .brief .name,
+  .brief .at {
+    display: none;
+  }
+</style>

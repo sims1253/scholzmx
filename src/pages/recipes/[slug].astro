@@ -5,6 +5,7 @@ import DropCap from '../../components/DropCap.astro';
 import ImageFrame from '../../components/ImageFrame.astro';
 import Series from '../../components/Series.astro';
 import RecipeCard from '../../components/RecipeCard.astro';
+import LayoutPicker from '../../components/recipe/LayoutPicker.astro';
 import { timing } from '../../lib/recipe';
 
 /* Note: Content markdown cannot render Astro components by default.
@@ -106,6 +107,7 @@ const tagLinks = tags.map((text) => ({ text, href: `/recipes?tag=${encodeURIComp
       <p><a href="/recipes">All recipes</a></p>
     </footer>
   </article>
+  <LayoutPicker recipe={recipe.id} />
 </BaseLayout>
 
 <style>

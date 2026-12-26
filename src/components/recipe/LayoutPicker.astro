@@ -1,0 +1,65 @@
+---
+/** For choosing between the layouts on the preview. Goes when one is chosen. */
+import { RECIPE_LAYOUTS, type RecipeLayout } from '../../lib/recipe-layouts';
+
+interface Props {
+  current?: RecipeLayout;
+  recipe?: string;
+}
+
+const { current, recipe } = Astro.props;
+const page = recipe ? `${recipe}/` : '';
+const choices = [
+  { id: undefined, name: 'Now', href: `/recipes/${page}` },
+  ...RECIPE_LAYOUTS.map(({ id, name }) => ({ id, name, href: `/recipes/in/${id}/${page}` })),
+];
+---
+
+<nav class="picker" aria-label="Page layout">
+  {choices.map(({ id, name, href }) => <a
+    href={href}
+    aria-current={id === current ? 'page' : undefined}
+    >{name}</a
+  >)}
+</nav>
+
+<style>
+  /* Above the footer, which comes later in the page. */
+  :global(.main-content:has(.picker)) {
+    z-index: 2;
+  }
+
+  .picker {
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    z-index: 1000;
+    display: flex;
+    max-width: calc(100vw - 1rem);
+    border: 1px solid var(--color-walnut);
+    border-radius: 999px;
+    background: var(--paper-sheet);
+    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.5);
+    font-size: var(--text-sm);
+    translate: -50% 0;
+  }
+
+  a {
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    color: var(--color-link);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  a[aria-current] {
+    background: var(--color-walnut);
+    color: var(--paper-sheet);
+  }
+
+  @media print {
+    .picker {
+      display: none;
+    }
+  }
+</style>

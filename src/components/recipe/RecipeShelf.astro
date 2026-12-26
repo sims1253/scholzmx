@@ -1,0 +1,320 @@
+---
+/** The recipe index in each of the layouts on trial. */
+import type { CollectionEntry } from 'astro:content';
+import DayStrip from './DayStrip.astro';
+import ImageFrame from '../ImageFrame.astro';
+import IndexFinder from '../IndexFinder.astro';
+import NoteCardStack from '../NoteCardStack.astro';
+import Quantity from './Quantity.astro';
+import Series from '../Series.astro';
+import { formatAmount } from '../../lib/recipe';
+import { planRecipe } from '../../lib/recipe-plan';
+import type { RecipeLayout } from '../../lib/recipe-layouts';
+
+interface Props {
+  recipes: CollectionEntry<'recipes'>[];
+  layout: RecipeLayout;
+}
+
+const { recipes, layout } = Astro.props;
+const base = `/recipes/in/${layout}/`;
+const entries = recipes
+  .map(({ id, data }) => ({
+    id,
+    data,
+    plan: planRecipe(data),
+    href: `${base}${id}/`,
+    tags: (data.tags ?? []).map((text) => ({
+      text,
+      href: `${base}?tag=${encodeURIComponent(text)}`,
+    })),
+  }))
+  .sort((a, b) =>
+    layout === 'clock' ? a.plan.total - b.plan.total : a.data.title.localeCompare(b.data.title)
+  );
+const longest = Math.max(60, ...entries.map((entry) => entry.plan.total));
+const hours = Array.from({ length: Math.floor(longest / 60) + 1 }, (_, hour) => hour);
+const tags = [...new Set(recipes.flatMap((recipe) => recipe.data.tags ?? []))].sort();
+---
+
+<div class:list={['shelf', layout]}>
+  <div class="intro">
+    <header class="page-header">
+      <h1 class="page-title">Recipes</h1>
+      <p class="page-lede">
+        I am an avid hobby-cook and try out new things constantly. Figured I should start keeping a
+        better log.
+      </p>
+    </header>
+    <IndexFinder type="recipe" noun="recipes" count={recipes.length} tags={tags} />
+  </div>
+
+  {layout === 'spread' &&
+    entries.map(({ data, plan, href, tags }) => <article
+      class="nc-item spread-item"
+      data-tags={data.tags?.join(',')}
+    >
+      <a class="face pasted" href={href} tabindex="-1" aria-hidden="true">
+        {data.heroImage ? (
+          <ImageFrame src={data.heroImage} alt="" aspectRatio="3/2" width={1024} loading="eager" />
+        ) : (
+          <span class="slip">
+            {plan.ingredients.map((ingredient) => <span class="line">
+              <b><Quantity {...ingredient} /></b> {ingredient.name}
+            </span>)}
+          </span>
+        )}
+      </a>
+      <div class="words">
+        <h2><a href={href}>{data.title}</a></h2>
+        <p class="description">{data.description}</p>
+        <p class="facts">
+          {data.makes && `Makes ${formatAmount(data.makes.amount)} ${data.makes.unit}.`}
+          {plan.timeSentence}
+        </p>
+        <p class="filed"><Series items={tags} /></p>
+      </div>
+    </article>)}
+
+  {layout === 'clock' && <div class="times">
+    <div class="axis" aria-hidden="true">
+      {hours.map((hour) => <span style={`left: ${(6000 * hour) / longest}%`}>{hour} h</span>)}
+    </div>
+    {entries.map(({ data, plan, href, tags }) => <article
+      class="nc-item time-item"
+      data-tags={data.tags?.join(',')}
+    >
+      <div class="words">
+        <h2><a href={href}>{data.title}</a></h2>
+        <p class="facts">
+          {data.makes && `Makes ${formatAmount(data.makes.amount)} ${data.makes.unit}.`}
+          {plan.timeSentence}
+        </p>
+      </div>
+      <div class="bar"><DayStrip plan={plan} scale={longest} /></div>
+      <p class="description">{data.description}</p>
+      <p class="filed"><Series items={tags} /></p>
+      {data.heroImage && <a class="face pasted" href={href} tabindex="-1" aria-hidden="true">
+        <ImageFrame src={data.heroImage} alt="" aspectRatio="3/2" width={480} loading="eager" />
+      </a>}
+    </article>)}
+    <p class="key"><span></span>Hands on <span class="off"></span>Hands off</p>
+  </div>}
+
+  {layout === 'bench' && <div class="cards index-page">
+    <NoteCardStack
+      media="thumb"
+      material="recipe"
+      tagBase={base}
+      items={entries.map(({ id, data, href }) => ({
+        id,
+        title: data.title,
+        subtitle: data.description,
+        meta: [data.servings, data.time].join(' · '),
+        href,
+        tags: data.tags ?? [],
+        hero: data.heroImage ? { kind: 'asset' as const, src: data.heroImage } : undefined,
+      }))}
+    />
+  </div>}
+</div>
+
+<style>
+  .shelf {
+    padding-bottom: var(--space-xxl);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-3xl);
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  h2 a:hover {
+    color: var(--color-link-hover);
+  }
+
+  .description {
+    margin: 0.5rem 0 0;
+    font-size: var(--text-lg);
+    font-style: italic;
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+  }
+
+  .facts {
+    margin: 0.8rem 0 0;
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .filed {
+    margin: 0.8rem 0 0;
+    font-size: var(--text-sm);
+    font-style: italic;
+  }
+
+  .face {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .face :global(.image-frame) {
+    margin: 0;
+    padding: 0;
+    border-radius: 2px;
+  }
+
+  .face :global(img) {
+    filter: var(--print-dim);
+  }
+
+  /* ===== Spread: every recipe is a page of the book, picture and words changing sides ===== */
+
+  .spread-item {
+    display: grid;
+    gap: var(--space-md) var(--space-xxl);
+    align-items: center;
+    margin-bottom: var(--space-xxl);
+  }
+
+  .slip {
+    display: grid;
+    align-content: center;
+    gap: 0.4rem;
+    aspect-ratio: 3 / 2;
+    padding: var(--space-lg) var(--space-xl);
+    background: var(--tooth, none), var(--paper-sheet);
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--color-ink-dark) 14%, transparent),
+      0 14px 26px -16px color-mix(in srgb, var(--color-ink-dark) 40%, transparent);
+    font-size: var(--text-xl);
+    font-variant-numeric: oldstyle-nums;
+  }
+
+  .line {
+    border-bottom: 1px solid var(--rule-ink);
+  }
+
+  /* ===== Clock: how long have you got? ===== */
+
+  .time-item {
+    position: relative;
+    display: grid;
+    gap: 0 var(--space-xl);
+    padding-block: var(--space-lg);
+    border-top: 1px solid var(--rule-ink);
+  }
+
+  .bar {
+    margin-top: var(--space-md);
+  }
+
+  .axis {
+    position: relative;
+    height: 1.6rem;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+
+  .axis span {
+    position: absolute;
+    padding-left: 0.3rem;
+    border-left: 1px solid var(--rule-ink);
+  }
+
+  .time-item .face {
+    max-width: 20rem;
+    margin-top: var(--space-md);
+  }
+
+  .key {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+
+  .key span {
+    display: inline-block;
+    width: 1.4rem;
+    height: 0.8rem;
+    margin-right: 0.4rem;
+    border: 1px solid var(--rule-ink);
+    background: color-mix(in srgb, var(--color-moss) 55%, var(--color-parchment));
+  }
+
+  .key .off {
+    margin-left: 1.2rem;
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-moss) 38%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+  }
+
+  /* ===== Bench: the page's introduction stands beside its cards ===== */
+
+  .bench .cards {
+    display: block;
+  }
+
+  @media (min-width: 60rem) {
+    .spread-item {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+
+    .spread-item:nth-child(odd) {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+
+    .spread-item:nth-child(odd) .face {
+      order: 1;
+    }
+
+    .time-item {
+      grid-template-columns: minmax(0, 1fr) 15rem;
+    }
+
+    .time-item > * {
+      grid-column: 1;
+    }
+
+    .time-item .bar,
+    .axis {
+      grid-column: 1;
+      margin-right: 0;
+    }
+
+    .axis {
+      margin-right: calc(15rem + var(--space-xl));
+    }
+
+    .time-item .face {
+      grid-row: 1 / 5;
+      grid-column: 2;
+      align-self: center;
+      margin: 0;
+    }
+
+    .bench {
+      display: grid;
+      grid-template-columns: 19rem minmax(0, 1fr);
+      gap: var(--space-xxl);
+      align-items: start;
+    }
+
+    .bench .intro {
+      position: sticky;
+      top: 1rem;
+    }
+
+    .bench .cards {
+      margin-top: calc(var(--page-top) + 1rem);
+    }
+  }
+</style>

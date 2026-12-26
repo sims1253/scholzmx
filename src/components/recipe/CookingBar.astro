@@ -1,0 +1,309 @@
+---
+/**
+ * Cooking mode's bar: the step at hand, its timer, and the way on. It stays hidden until
+ * src/scripts/recipe-card.ts, which fills it from the recipe's own steps, opens it. It
+ * goes inside the `[data-recipe-card]` element it belongs to.
+ */
+---
+
+<div class="rc-cook" data-rc-cook hidden data-pagefind-ignore>
+  <div class="rc-cook-inner" data-rc-cook-inner>
+    <div class="rc-cook-step">
+      <p class="rc-cook-head">
+        <span class="rc-cook-count" data-rc-count></span>
+        <span class="rc-cook-do" data-rc-do></span>
+      </p>
+      <div class="rc-cook-uses" data-rc-uses></div>
+      <p class="rc-cook-detail" data-rc-detail></p>
+      <p class="rc-cook-meanwhile" data-rc-meanwhile hidden></p>
+      <ul class="rc-timers" data-rc-timers aria-label="Other timers"></ul>
+    </div>
+    <div class="rc-cook-clock">
+      <button type="button" class="rc-timer" data-rc-timer hidden>Start timer</button>
+      <p class="rc-countdown" data-rc-countdown hidden>
+        <span class="rc-countdown-time" data-rc-countdown-time></span>
+        <span class="rc-countdown-label">left on this step</span>
+      </p>
+    </div>
+    <div class="rc-cook-nav">
+      <button type="button" class="rc-link" data-rc-back>Back</button>
+      <button type="button" class="rc-next" data-rc-next>Next</button>
+      <button type="button" class="rc-link" data-rc-stop>Stop cooking</button>
+    </div>
+  </div>
+  <p class="sr-only" aria-live="assertive" data-rc-announce></p>
+</div>
+
+{/* Global, because the script puts copies of the recipe's own elements in the bar. */}
+<style is:global>
+  [data-recipe-card] {
+    --rc-tooth: var(--by-day, var(--paper-tooth, none))
+      var(--by-torch, var(--paper-tooth-faint, none));
+  }
+
+  .rc-cook-count {
+    font-family: var(--font-label);
+    font-variant-caps: small-caps;
+    letter-spacing: 0.04em;
+  }
+
+  .rc-next {
+    padding: 0.45rem 1.1rem;
+    border: 1px solid var(--color-walnut);
+    border-radius: 999px;
+    background: var(--color-walnut);
+    color: var(--paper-sheet);
+    font: inherit;
+    font-size: var(--text-md);
+    cursor: pointer;
+  }
+
+  .rc-next:hover {
+    background: var(--btn-walnut-hover);
+  }
+
+  .rc-cook {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1100;
+    padding: 0 0 var(--space-sm);
+    pointer-events: none;
+  }
+
+  .rc-cook[hidden] {
+    display: none;
+  }
+
+  /* Lined up with the card by the script; a gold line fills the top rule as a timer runs. */
+  .rc-cook-inner {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'step clock'
+      'step nav';
+    gap: 0.4rem var(--space-lg);
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: var(--space-sm) var(--space-md);
+    background:
+      var(--rc-tooth) 0 0 / 128px 128px repeat,
+      var(--paper-sheet);
+    border: 1px solid color-mix(in srgb, var(--color-ink-dark) 12%, transparent);
+    border-top: 3px solid color-mix(in srgb, var(--color-tansy) 45%, var(--paper-sheet));
+    box-shadow: 0 -12px 30px -14px color-mix(in srgb, var(--color-ink-dark) 45%, transparent);
+    pointer-events: auto;
+  }
+
+  .rc-cook-inner::before {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: calc(var(--rc-progress, 0) * 100%);
+    height: 3px;
+    background: var(--color-tansy);
+    transition: width 1s linear;
+  }
+
+  .rc-cook-step {
+    grid-area: step;
+    min-width: 0;
+  }
+
+  .rc-cook-head {
+    margin: 0;
+    line-height: 1.2;
+  }
+
+  .rc-cook-count {
+    margin-right: 0.5rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+
+  .rc-cook-do {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+  }
+
+  .rc-cook .rc-cook-inner .rc-cook-uses .rc-uses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0.2rem 0 0;
+  }
+
+  .rc-cook .rc-cook-inner .rc-cook-uses .rc-uses li {
+    display: inline;
+  }
+
+  .rc-cook .rc-cook-inner .rc-cook-uses .rc-uses-qty:not(:empty) {
+    margin-right: 0.3em;
+  }
+
+  .rc-cook-detail {
+    max-width: 44rem;
+    margin: 0.25rem 0 0;
+  }
+
+  /* In the step list the highlighted step already shows what goes in and what to do. */
+  [data-recipe-card][data-view='steps'] .rc-cook-uses,
+  [data-recipe-card][data-view='steps'] .rc-cook-detail {
+    display: none;
+  }
+
+  .rc-cook-meanwhile {
+    margin: 0.25rem 0 0;
+    font-style: italic;
+    color: var(--color-ochre);
+  }
+
+  .rc-cook-clock {
+    grid-area: clock;
+    justify-self: end;
+    text-align: right;
+  }
+
+  .rc-countdown {
+    margin: 0;
+    line-height: 1;
+  }
+
+  .rc-countdown-time {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 2.4rem;
+    color: var(--color-ochre);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .rc-countdown-label {
+    font-size: var(--text-xs);
+    font-style: italic;
+    color: var(--color-text-muted);
+  }
+
+  .rc-cook-nav {
+    grid-area: nav;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    align-self: end;
+  }
+
+  .rc-timer,
+  .rc-timers button {
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--color-ochre);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .rc-link {
+    padding: 0.35rem 0.2rem;
+    border: 0;
+    background: none;
+    color: var(--color-link);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+
+  .rc-link:disabled {
+    color: var(--color-text-muted);
+    text-decoration: none;
+    cursor: default;
+  }
+
+  .rc-timers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rc-timers:empty {
+    display: none;
+  }
+
+  .rc-timers li {
+    margin: 0;
+  }
+
+  .rc-timers button {
+    padding: 0.15rem 0.7rem;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rc-timers button.is-done {
+    background: color-mix(in srgb, var(--color-tansy) 40%, var(--paper-sheet));
+  }
+
+  @media (max-width: 48rem) {
+    .rc-cook {
+      padding: 0;
+    }
+
+    .rc-cook-inner {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'step'
+        'clock'
+        'nav';
+      border-inline: 0;
+      border-bottom: 0;
+    }
+
+    .rc-cook-clock {
+      justify-self: start;
+      text-align: left;
+    }
+
+    .rc-countdown-time {
+      display: inline;
+      margin-right: 0.5rem;
+      font-size: 2rem;
+    }
+
+    .rc-cook-clock:has([data-rc-timer][hidden]):has([data-rc-countdown][hidden]) {
+      display: none;
+    }
+
+    /* Next is the button you reach for; Back and Stop sit either side as words. */
+    .rc-cook-nav {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+  }
+
+  /* The bar covers the bottom of the page: keep what it lights above it. */
+  html.rc-cooking {
+    scroll-padding-bottom: calc(var(--rc-bar, 10rem) + 1rem);
+  }
+
+  html.rc-cooking body {
+    padding-bottom: calc(var(--rc-bar, 10rem) + 2rem);
+  }
+
+  html.rc-cooking .back-to-top {
+    display: none;
+  }
+
+  @media print {
+    .rc-cook {
+      display: none !important;
+    }
+  }
+</style>

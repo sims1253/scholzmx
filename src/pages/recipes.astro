@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import IndexFinder from '../components/IndexFinder.astro';
 import NoteCardStack from '../components/NoteCardStack.astro';
+import LayoutPicker from '../components/recipe/LayoutPicker.astro';
 
 const recipes = (await getCollection('recipes', ({ data }) => !data.draft)).sort((a, b) =>
   a.data.title.localeCompare(b.data.title)
@@ -58,4 +59,5 @@ const tags = [...new Set(recipes.flatMap((recipe) => recipe.data.tags ?? []))].s
       }))}
     />
   </div>
+  <LayoutPicker />
 </BaseLayout>
