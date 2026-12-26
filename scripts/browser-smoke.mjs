@@ -438,6 +438,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),
@@ -539,6 +543,40 @@ try {
     } else {
       assert.ok(!opened.table, `Table must stay hidden at ${width}px`);
       assert.ok(opened.steps, `The step list must show at ${width}px`);
+    }
+  }
+  // Margin notes stand in the right margin: clear of the text, inside the window, and wide
+  // enough to read. The posts that have some are rendered by Quarto, which a local build
+  // may lack, so a plain post is given one.
+  for (const path of ['/blog/2017/gsoc_postmortem_1/', '/recipes/hokkaido-dinner-rolls/']) {
+    for (const width of [1440, 1920]) {
+      await page.setViewport({ width, height: 844 });
+      await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle0' });
+      await page.evaluate(() => {
+        const text = document.querySelector('.post-body');
+        if (!text || text.querySelector('.margin-note')) return;
+        const note = document.createElement('aside');
+        note.className = 'margin-note';
+        note.innerHTML = '<p>A note of a few words, set beside the text.</p>';
+        text.prepend(note);
+      });
+      const notes = await page.$$eval('.margin-note', (elements) =>
+        elements.map((element) => {
+          const note = element.getBoundingClientRect();
+          return {
+            width: note.width,
+            gap: note.left - element.parentElement.getBoundingClientRect().right,
+            spare: document.documentElement.clientWidth - note.right,
+          };
+        })
+      );
+      assert.ok(notes.length > 0, `${path} must have a margin note`);
+      for (const note of notes) {
+        const where = `${path} at ${width}px: ${JSON.stringify(note)}`;
+        assert.ok(note.width >= 140, `Margin note too narrow, ${where}`);
+        assert.ok(note.gap >= 0, `Margin note covers the text, ${where}`);
+        assert.ok(note.spare >= 0, `Margin note leaves the window, ${where}`);
+      }
     }
   }
   await page.setViewport({ width: 1440, height: 844 });
