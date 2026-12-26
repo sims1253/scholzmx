@@ -81,10 +81,24 @@ jobs:
         id: chrome
         with:
           chrome-version: stable
+      - name: Restore Astro image cache
+        id: astro-assets
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.astro/assets
+          key: astro-assets-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 'astro.config.mjs', 'src/lib/markdown/rehype-image-sizes.ts', 'src/assets/**', 'src/content/blog/**/*.png', 'src/content/blog/**/*.jpg', 'src/content/blog/**/*.jpeg', 'src/content/blog/**/*.webp', 'src/content/blog/**/*.svg') }}
+          restore-keys: |
+            astro-assets-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Build once and test the complete site
         env:
           PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: bun run test:site
+      - name: Save Astro image cache
+        if: steps.astro-assets.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.astro/assets
+          key: ${{ steps.astro-assets.outputs.cache-primary-key }}
       - name: Check internal links and anchors
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
