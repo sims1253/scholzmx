@@ -749,7 +749,7 @@ const { href, name, caption, sceneMs } = { ...ROOMS[kind], ...overrides };
 
 <style>
   .niche {
-    --niche-shade: rgb(var(--sun-shade, 58 78 26) / 0.24);
+    --niche-shade: rgb(var(--sun-shade, 58 78 26) / 0.08);
     --niche-light: rgb(255 226 150 / 0.6);
     --cast-shade: rgb(var(--sun-shade, 58 78 26) / 0.42);
     --cast-skew: var(--sun-skew, 0deg);
@@ -764,7 +764,7 @@ const { href, name, caption, sceneMs } = { ...ROOMS[kind], ...overrides };
 
   /* Torchlight: the recess is dark, and what lights it is the torch. */
   :global(:root[data-theme='dark']) .niche {
-    --niche-shade: rgb(8 6 3 / 0.7);
+    --niche-shade: rgb(8 6 3 / 0.5);
     --niche-light: rgb(255 158 64 / 0.5);
     --cast-shade: rgb(8 6 3 / 0.55);
     --cast-skew: -14deg;
@@ -774,7 +774,7 @@ const { href, name, caption, sceneMs } = { ...ROOMS[kind], ...overrides };
 
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme='light'])) .niche {
-      --niche-shade: rgb(8 6 3 / 0.7);
+      --niche-shade: rgb(8 6 3 / 0.5);
       --niche-light: rgb(255 158 64 / 0.5);
       --cast-shade: rgb(8 6 3 / 0.55);
       --cast-skew: -14deg;
@@ -813,6 +813,32 @@ const { href, name, caption, sceneMs } = { ...ROOMS[kind], ...overrides };
     width: 100%;
     height: auto;
     overflow: visible;
+  }
+
+  /* The back of the recess is painted, a pigment to each niche, and the brush did not
+     quite keep to the lines (scripts/draw-country.mjs). The shade lies over it. */
+  .niche-art::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--niche-pigment, var(--color-iron));
+    mask: url('/grotto/niche-wash.webp') 0 0 / 100% 100% no-repeat;
+  }
+
+  .niche--desk {
+    --niche-pigment: var(--by-day, #5b8ba3) var(--by-torch, #55758a);
+  }
+
+  .niche--bench {
+    --niche-pigment: var(--by-day, #d08a3c) var(--by-torch, #a8662c);
+  }
+
+  .niche--pantry {
+    --niche-pigment: var(--by-day, #7f9a45) var(--by-torch, #6f7f3c);
+  }
+
+  .niche--folio {
+    --niche-pigment: var(--by-day, #a65a63) var(--by-torch, #8f454f);
   }
 
   .niche-svg {

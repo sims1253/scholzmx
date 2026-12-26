@@ -24,6 +24,7 @@ Built with [Astro](https://astro.build) because it lets me write content in Quar
 ### Key Components
 - `Canopy.astro` - The vine canopy over every page: leaf shadows that sway and follow the sun by day, a flickering torch after dark
 - `LightSwitch.astro` - The light switch at the end of the navigation: a candle stub in a jam jar on a nail, and the spider that lives beside it
+- `Country.astro` - The painted landscape above each section, one place per section (more on that below)
 - `StackedCard.astro` / `NoteCardStack.astro` - The note cards on the listing pages, with the doodad system (more on that below)
 - `GlossPrint.astro` - The glossy stickers on the project tags, lit by a normal map made from each logo (`node scripts/make-print-reliefs.mjs` after adding or redrawing one)
 - `DropCap.astro` - Those decorative first letters you see in posts
@@ -36,6 +37,9 @@ Margin notes come from `> margin:` blockquotes in Markdown and are placed by `sr
 
 ### The Doodad System
 Random decorative elements that make cards feel more organic. Seeded tilts and offsets, paper stacks, tape, doodles and coffee rings make every card a little different. See `DOODAD_GUIDE.md` for the technical details.
+
+### The Country
+Each section of the site has its place in the country around the grotto: a crooked writer's tower for the blog, a mill and workshop for projects, a farmhouse for recipes, and a castle with an observatory for research. `scripts/draw-country.mjs` draws them, in pen first and then in watercolour. The washes are simulated: pigment gathers in a dark rim at the edge of each one, settles in the tooth of the paper, and never quite meets the pen line. Each picture's file in `public/grotto/` keeps the washes and the pen lines apart, one above the other, so the lines take the page's ink and turn pale by torchlight. To change the country, edit its place in `PLACES` and rerun `node scripts/draw-country.mjs`; it is seeded, so what you did not touch stays as it was. The same script paints the wash at the back of the homepage's niches.
 
 ### The Canopy
 The leaf shadows are SVG masks drawn by `scripts/draw-canopy.mjs` in three depth planes that sway out of step, like a vine in a breeze: soft boughs far from the page, boughs halfway, and crisp twigs close to it whose grape and kiwi leaves show their real outlines. Each plane is one layer with its own hinge, period and phase, so the browser moves three pieces, not dozens. The script is seeded, so `node scripts/draw-canopy.mjs` reproduces `public/grotto/canopy.svg`, which holds the three planes, and `src/data/canopy.json`, which says where each one hangs. CSS supplies the colour, so the same leaves cast green shade by day and stand in front of the torch at night. The motion is transform-only and stops under `prefers-reduced-motion`.

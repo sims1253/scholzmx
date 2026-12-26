@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Country from '../components/Country.astro';
 import Series from '../components/Series.astro';
 import StackedCard from '../components/StackedCard.astro';
 import { publications } from '../data/publications';
@@ -27,6 +28,7 @@ const linkLabel = (kind: string) => (kind === 'pdf' || kind === 'doi' ? kind.toU
         <a href="https://scholar.google.com/citations?user=JhwHgX4AAAAJ">Google Scholar</a> and
         <a href="https://orcid.org/0000-0002-4486-1393">ORCID</a>.
       </p>
+      <Country place="research" />
     </header>
 
     {/* A drawer of catalogue cards, newest first. The year heads each card like a call

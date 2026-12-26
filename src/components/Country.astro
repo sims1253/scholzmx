@@ -1,0 +1,76 @@
+---
+/**
+ * The country around the grotto, above each section of the site: its place in one
+ * landscape, drawn in pen and washed in watercolour by scripts/draw-country.mjs. It hangs
+ * in the free margin beside the page's title, and under the lede where there is none.
+ *
+ * The picture's file holds the washes above and the pen lines below. The lines are a mask
+ * filled with the page's ink, so they turn pale by torchlight.
+ */
+interface Props {
+  place: 'blog' | 'projects' | 'recipes' | 'research';
+}
+
+const { place } = Astro.props;
+const picture = `/grotto/country-${place}.webp`;
+---
+
+<div class="country" aria-hidden="true">
+  {/* CSS masks are fetched in CORS mode, so the image is too, or it would load twice. */}
+  <img src={picture} width="1280" height="960" alt="" crossorigin="anonymous" />
+  <span class="pen" style={`--picture: url('${picture}')`}></span>
+</div>
+
+<style>
+  .country {
+    position: relative;
+    width: min(100%, 32rem);
+    margin-top: var(--space-sm);
+    aspect-ratio: 8 / 3;
+    pointer-events: none;
+  }
+
+  .country img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+    object-fit: cover;
+    object-position: top;
+    opacity: var(--by-day, 1) var(--by-torch, 0.5);
+  }
+
+  .pen {
+    position: absolute;
+    inset: 0;
+    background: var(--color-ink-dark);
+    opacity: var(--by-day, 0.85) var(--by-torch, 0.7);
+    mask: var(--picture) bottom / 100% 200% no-repeat;
+  }
+
+  /* Where the cards run abreast (tokens.layout.css) there is room beside the title: the
+     picture reaches up into the page's top margin and ends a little below the words. */
+  @media (min-width: 68.75rem) {
+    :global(.page-header:has(.country)) {
+      display: grid;
+      grid-template-columns: minmax(0, 38rem) minmax(0, min(33rem, 42%));
+      grid-template-rows: repeat(4, auto) 1fr;
+      column-gap: 1rem;
+      justify-content: space-between;
+      max-width: none;
+    }
+
+    :global(.page-header:has(.country) > *) {
+      grid-column: 1;
+    }
+
+    :global(.page-header) > .country {
+      grid-row: 1 / -1;
+      grid-column: 2;
+      align-self: end;
+      width: 100%;
+      margin: -3.5rem 0 -1rem;
+    }
+  }
+</style>

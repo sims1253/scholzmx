@@ -438,6 +438,10 @@ try {
           },
           term
         );
+        // The request is seen here a moment after the page makes it.
+        for (let waited = 0; !held && waited < 10_000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
         assert.notEqual(
           await page.$eval('.nc-item', (card) => card.style.display),
@@ -561,6 +565,65 @@ try {
       await image.decode();
     }
   });
+  // Every section shows its place in the country, whole and clear of the words beside it,
+  // and the light that spreads from the candle leaves nothing behind.
+  for (const width of [1920, 1440, 1100, 1000, 390]) {
+    await page.setViewport({ width, height: 844 });
+    for (const place of ['blog', 'projects', 'recipes', 'research']) {
+      await page.goto(`${baseURL}/${place}/`, { waitUntil: 'networkidle0' });
+      const country = await page.$eval('.country', (element) => {
+        const box = element.getBoundingClientRect();
+        const words = [...element.parentElement.querySelectorAll('h1, p')].map((word) => {
+          const range = document.createRange();
+          range.selectNodeContents(word);
+          return range.getBoundingClientRect();
+        });
+        return {
+          painted: element.querySelector('img').naturalWidth,
+          inside: box.left >= 0 && box.right <= document.documentElement.clientWidth,
+          covers: words.some((word) => word.right > box.left && word.bottom > box.top),
+        };
+      });
+      assert.deepEqual(
+        country,
+        { painted: 1280, inside: true, covers: false },
+        `${place} ${width}`
+      );
+    }
+  }
+  // Changes the light, and reports whether it spread and what was left once it had.
+  const changeLight = () =>
+    page.evaluate(async () => {
+      const root = document.documentElement;
+      const before = root.dataset.theme;
+      document.getElementById('nav-theme-toggle').click();
+      const marked = 'candle' in root.dataset;
+      await document.activeViewTransition?.ready;
+      const spread = document
+        .getAnimations()
+        .some(({ animationName }) => animationName === 'candle-reach');
+      await document.activeViewTransition?.finished;
+      await new Promise((resolve) => setTimeout(resolve));
+      const turned = root.dataset.theme !== before;
+      return { marked, spread, turned, cleared: !('candle' in root.dataset) };
+    });
+  const preferMotion = (value) =>
+    page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }]);
+  await preferMotion('no-preference');
+  // Once to light the candle and once to blow it out
+  for (const turn of ['first', 'second']) {
+    assert.deepEqual(
+      await changeLight(),
+      { marked: true, spread: true, turned: true, cleared: true },
+      `Changing the light, ${turn} turn`
+    );
+  }
+  await preferMotion('reduce');
+  assert.deepEqual(
+    await changeLight(),
+    { marked: false, spread: false, turned: true, cleared: true },
+    'Without motion the light just changes'
+  );
   const socialImage = await page.$eval('meta[property="og:image"]', (element) => element.content);
   assert.equal(new URL(socialImage).origin, site);
   const imageResponse = await fetch(`${baseURL}${new URL(socialImage).pathname}`);
