@@ -11,6 +11,10 @@
  * into one SVG mask and writes where each hangs to src/data/canopy.json, so the colour
  * comes from --canopy-shade and each plane runs a single pure-transform animation on the
  * compositor thread.
+ *
+ * The year turns with data-season on the root element (BaseLayout's head script): each
+ * season has its own sheet of leaves in the same layout, and something small in the air:
+ * petals in spring, falling leaves in autumn, snow in winter, fireflies on summer nights.
  */
 import canopy from '../data/canopy.json';
 
@@ -23,6 +27,17 @@ const hinge = ({ box, hinge, period, phase }: Plane) =>
 // Single mask selecting the plane's strip of the packed sprite (fade is baked into the SVG).
 const shade = ({ sheet }: Plane) =>
   `mask-size:${sheet[0]}% ${sheet[1]}%;mask-position:${sheet[2]}% ${sheet[3]}%`;
+
+// The small things in the air, spread by the golden ratio so that no two neighbours fall
+// together. Snow uses them all; the other seasons only the first few.
+const golden = (n: number) => (n * 0.618034) % 1;
+const drifting = Array.from({ length: 14 }, (_, i) => {
+  const x = 2 + golden(i + 1) * 94;
+  const size = 0.55 + golden(i * 3 + 2) * 0.5;
+  // A larger one is nearer, and falls faster.
+  const time = 34 - size * 14 + golden(i * 5) * 5;
+  return `left:${x.toFixed(1)}%;--size:${size.toFixed(2)}rem;--t:${time.toFixed(1)}s;--p:${golden(i * 2 + 1).toFixed(2)}`;
+});
 ---
 
 <div class="canopy" aria-hidden="true" data-canopy>
@@ -33,6 +48,9 @@ const shade = ({ sheet }: Plane) =>
       </div>
     </div>)}
   </div>
+  {drifting.map((style) => (
+    <i class="drift" style={style} />
+  ))}
 </div>
 
 <script>
@@ -67,6 +85,7 @@ const shade = ({ sheet }: Plane) =>
     height: min(120vh, 64rem, 100%);
     overflow: hidden;
     contain: strict;
+    container-type: size;
     pointer-events: none;
     z-index: 0;
   }
@@ -125,14 +144,168 @@ const shade = ({ sheet }: Plane) =>
     position: absolute;
     inset: 0;
     background-color: var(--canopy-shade);
-    mask-image: url('/grotto/canopy.svg');
+    mask-image: var(--canopy-leaves, url('/grotto/canopy.svg'));
     mask-repeat: no-repeat;
+  }
+
+  /* ===== The seasons ===== */
+
+  :global([data-season='spring']) .canopy {
+    --canopy-leaves: url('/grotto/canopy-spring.svg');
+    --drift-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 19C3 14 2 6 7 1l3 3 3-3c5 5 4 13-3 18Z'/%3E%3C/svg%3E");
+    --drift-ink: var(--by-day, rgb(168 84 108 / 0.34)) var(--by-torch, rgb(228 172 178 / 0.36));
+  }
+
+  :global([data-season='autumn']) .canopy {
+    --canopy-leaves: url('/grotto/canopy-autumn.svg');
+    --drift-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0l2 5 3-1-1 4 6 0-4 4 1 3-6-1 0 6-2 0 0-6-6 1 1-3-4-4 6 0-1-4 3 1Z'/%3E%3C/svg%3E");
+    --drift-ink: var(--by-day, rgb(158 84 22 / 0.32)) var(--by-torch, rgb(222 128 52 / 0.34));
+  }
+
+  :global([data-season='winter']) .canopy {
+    --canopy-leaves: url('/grotto/canopy-winter.svg');
+    --drift-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M0-9V9M-3-8l3 3 3-3M-3 8l3-3 3 3'/%3E%3Cpath d='M0-9V9M-3-8l3 3 3-3M-3 8l3-3 3 3' transform='rotate(60)'/%3E%3Cpath d='M0-9V9M-3-8l3 3 3-3M-3 8l3-3 3 3' transform='rotate(120)'/%3E%3C/svg%3E");
+    --drift-ink: var(--by-day, rgb(66 88 108 / 0.32)) var(--by-torch, rgb(240 234 220 / 0.36));
+  }
+
+  /* Each one is its own small layer with one transform-and-opacity animation, so the
+     compositor moves it alone. The canopy is a size container: 100cqh is its foot. */
+  .drift {
+    --time: calc(var(--t) * var(--canopy-air));
+
+    position: absolute;
+    top: 0;
+    display: none;
+    width: var(--size);
+    height: var(--size);
+    background: var(--drift-ink);
+    mask: var(--drift-shape) center / contain no-repeat;
+    opacity: 0;
+    animation: drift-tumble var(--time) linear calc(var(--time) * var(--p) * -1) infinite;
+  }
+
+  :global(:is([data-season='spring'], [data-season='autumn'])) .drift:nth-of-type(-n + 7) {
+    display: block;
+  }
+
+  :global([data-season='autumn']) .drift {
+    scale: 1.7;
+  }
+
+  :global([data-season='winter']) .drift {
+    display: block;
+    animation-name: drift-snow;
+  }
+
+  /* Most flakes are too far off to show their arms. */
+  :global([data-season='winter']) .drift:not(:nth-of-type(3n)) {
+    border-radius: 50%;
+    mask: none;
+    scale: 0.42;
+  }
+
+  /* Fireflies hang about where they are, and glow now and then. */
+  :global([data-season='summer']) .drift:nth-of-type(-n + 8) {
+    top: calc(20% + var(--p) * 60%);
+    display: var(--by-day, none) var(--by-torch, block);
+    background: radial-gradient(
+      circle,
+      rgb(250 240 150) 12%,
+      rgb(222 216 90 / 0.5) 30%,
+      transparent 68%
+    );
+    mask: none;
+    animation-name: drift-firefly;
+    animation-timing-function: ease-in-out;
+  }
+
+  @keyframes drift-tumble {
+    0% {
+      transform: translate3d(0, -2rem, 0) rotate(-20deg);
+      opacity: 1;
+    }
+
+    22% {
+      transform: translate3d(3rem, 20cqh, 0) rotate(65deg);
+    }
+
+    45% {
+      transform: translate3d(-0.5rem, 42cqh, 0) rotate(20deg);
+    }
+
+    70% {
+      transform: translate3d(3.5rem, 68cqh, 0) rotate(130deg);
+      opacity: 1;
+    }
+
+    100% {
+      transform: translate3d(1rem, 96cqh, 0) rotate(85deg);
+      opacity: 0;
+    }
+  }
+
+  @keyframes drift-snow {
+    0% {
+      transform: translate3d(0, -2rem, 0) rotate(0deg);
+      opacity: 1;
+    }
+
+    35% {
+      transform: translate3d(1.4rem, 33cqh, 0) rotate(50deg);
+    }
+
+    70% {
+      transform: translate3d(0.2rem, 68cqh, 0) rotate(95deg);
+      opacity: 1;
+    }
+
+    100% {
+      transform: translate3d(1.6rem, 96cqh, 0) rotate(140deg);
+      opacity: 0;
+    }
+  }
+
+  @keyframes drift-firefly {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+      opacity: 0;
+    }
+
+    12% {
+      opacity: 0.9;
+    }
+
+    22% {
+      transform: translate3d(2.5rem, -1.5rem, 0);
+      opacity: 0;
+    }
+
+    40% {
+      transform: translate3d(4rem, 1rem, 0);
+      opacity: 0.1;
+    }
+
+    48% {
+      opacity: 1;
+    }
+
+    60% {
+      transform: translate3d(1rem, 2.5rem, 0);
+      opacity: 0;
+    }
+
+    82% {
+      transform: translate3d(-1.5rem, 1rem, 0);
+      opacity: 0.8;
+    }
   }
 
   /* Out of view, the wind stops (see the script above). */
   .canopy[data-still]::before,
   .canopy[data-still] .canopy-stage,
-  .canopy[data-still] .canopy-hinge {
+  .canopy[data-still] .canopy-hinge,
+  .canopy[data-still] .drift:nth-of-type(n) {
     animation-play-state: paused;
   }
 
@@ -251,6 +424,10 @@ const shade = ({ sheet }: Plane) =>
     .canopy-stage,
     .canopy-hinge {
       animation: none;
+    }
+
+    .canopy > .drift:nth-of-type(n) {
+      display: none;
     }
   }
 
