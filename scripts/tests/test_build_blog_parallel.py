@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -37,12 +38,28 @@ class ParallelBuildBlogTests(unittest.TestCase):
             'bin/quarto',
             """#!/bin/sh
 if [ "$1" = "--version" ]; then echo test; exit 0; fi
-if [ -n "$MOCK_RENDER_SLEEP" ]; then sleep "$MOCK_RENDER_SLEEP"; fi
-if [ -n "$FAIL_POST" ] && [ "$(basename "$(pwd)")" = "$FAIL_POST" ]; then
+post=$(basename "$(pwd)")
+if [ -n "$BARRIER_DIR" ]; then
+  echo "$$" > "$BARRIER_DIR/$post.started"
+  waited=0
+  while [ "$(ls -1 "$BARRIER_DIR"/*.started 2>/dev/null | wc -l)" -lt "$BARRIER_COUNT" ]; do
+    sleep 0.05
+    waited=$((waited + 1))
+    if [ "$waited" -ge 200 ]; then
+      echo "barrier timed out waiting for concurrent workers" >&2
+      exit 1
+    fi
+  done
+fi
+if [ -n "$HOLD_PID_DIR" ]; then
+  echo "$$" > "$HOLD_PID_DIR/$post.pid"
+  sleep 30
+fi
+if [ -n "$FAIL_POST" ] && [ "$post" = "$FAIL_POST" ]; then
   echo "simulated render failure" >&2
   exit 1
 fi
-printf '%s\\n' '---' "title: $(basename "$(pwd)")" '---' 'Body' > index.md
+printf '%s\\n' '---' "title: $post" '---' 'Body' > index.md
 """,
         )
         for file in self.bin.iterdir():
@@ -68,12 +85,14 @@ printf '%s\\n' '---' "title: $(basename "$(pwd)")" '---' 'Body' > index.md
         return result.stdout
 
     def test_posts_render_in_parallel_and_report_counts(self):
-        start = time.monotonic()
-        stdout = self.run_command('bash', 'build-blog.sh', extra_env={'MOCK_RENDER_SLEEP': '0.4'})
-        elapsed = time.monotonic() - start
+        barrier = self.root / 'barrier'
+        barrier.mkdir()
+        stdout = self.run_command(
+            'bash',
+            'build-blog.sh',
+            extra_env={'BARRIER_DIR': str(barrier), 'BARRIER_COUNT': '3'},
+        )
         self.assertIn('Rendered: 3, Cached: 0', stdout)
-        # Three 0.4s renders running concurrently should finish well under the 1.2s serial time.
-        self.assertLess(elapsed, 1.0, f'Expected parallel rendering, took {elapsed:.2f}s')
         for post in self.posts:
             self.assertTrue((self.root / post / 'index.md').is_file())
         second = self.run_command('bash', 'build-blog.sh')
@@ -85,3 +104,25 @@ printf '%s\\n' '---' "title: $(basename "$(pwd)")" '---' 'Body' > index.md
         )
         hashes = {p.name for p in (self.root / '.blog-cache').glob('*.hash')}
         self.assertFalse(any('beta' in name for name in hashes))
+
+    def test_interrupt_terminates_background_workers(self):
+        pid_dir = self.root / 'pids'
+        pid_dir.mkdir()
+        proc = subprocess.Popen(
+            ['bash', 'build-blog.sh', '--force'],
+            cwd=self.root,
+            env={**self.env, 'HOLD_PID_DIR': str(pid_dir)},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        deadline = time.monotonic() + 10
+        while len(list(pid_dir.glob('*.pid'))) < 3 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        pids = [int(p.read_text().strip()) for p in pid_dir.glob('*.pid')]
+        self.assertEqual(len(pids), 3)
+        proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=10)
+        for pid in pids:
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)

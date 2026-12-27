@@ -40,12 +40,46 @@ fi
 # Create cache directory and temporary workspace for parallel worker logs and R profile
 mkdir -p .blog-cache
 WORK_DIR=$(mktemp -d)
-trap 'rm -rf "$WORK_DIR"' EXIT
+worker_pids=()
 
-# Let Stan/brms models without an explicit `cores` argument use available cores.
+cleanup() {
+    local pid
+    for pid in ${worker_pids[@]+"${worker_pids[@]}"}; do
+        if kill -0 "$pid" 2>/dev/null; then
+            pkill -TERM -P "$pid" 2>/dev/null || true
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+    done
+    for pid in ${worker_pids[@]+"${worker_pids[@]}"}; do
+        wait "$pid" 2>/dev/null || true
+    done
+    rm -rf "$WORK_DIR"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+CPU_COUNT=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
+if [ -n "$SPECIFIC_FILE" ]; then
+    MAX_JOBS=1
+else
+    default_jobs=$(( CPU_COUNT < 2 ? 1 : 2 ))
+    MAX_JOBS="${BUILD_BLOG_JOBS:-$default_jobs}"
+    if [ "$MAX_JOBS" -gt 4 ]; then
+        MAX_JOBS=4
+    elif [ "$MAX_JOBS" -lt 1 ]; then
+        MAX_JOBS=1
+    fi
+fi
+
+# Balance Stan/brms chains per worker so concurrent renders don't oversubscribe the host.
 if [ -z "${R_PROFILE_USER:-}" ]; then
-    cat > "$WORK_DIR/Rprofile" <<'RPROFILE'
-options(mc.cores = max(1L, suppressWarnings(parallel::detectCores()), na.rm = TRUE))
+    mc_cores=$(( CPU_COUNT / MAX_JOBS ))
+    if [ "$mc_cores" -lt 1 ]; then
+        mc_cores=1
+    fi
+    cat > "$WORK_DIR/Rprofile" <<RPROFILE
+options(mc.cores = ${mc_cores}L)
 RPROFILE
     export R_PROFILE_USER="$WORK_DIR/Rprofile"
 fi
@@ -362,39 +396,42 @@ else
         qmd_files+=("$qmd_file")
     done < <(find src/content/blog -name "index.qmd" -path "*/[0-9][0-9][0-9][0-9]/*/*" -type f -print0 | sort -z)
 
-    max_jobs="${BUILD_BLOG_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)}"
-    if [ "$max_jobs" -gt 4 ]; then
-        max_jobs=4
-    elif [ "$max_jobs" -lt 1 ]; then
-        max_jobs=1
-    fi
-
-    if [ "${#qmd_files[@]}" -le 1 ] || [ "$max_jobs" -eq 1 ]; then
+    if [ "${#qmd_files[@]}" -le 1 ] || [ "$MAX_JOBS" -eq 1 ]; then
         for qmd_file in "${qmd_files[@]}"; do
             process_qmd_file "$qmd_file"
         done
     else
-        pids=()
+        supports_wait_n=false
+        if [ "${BASH_VERSINFO[0]:-0}" -gt 4 ] || { [ "${BASH_VERSINFO[0]:-0}" -eq 4 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 3 ]; }; then
+            supports_wait_n=true
+        fi
+
         logs=()
         statuses=()
         in_flight=0
+        next_wait=0
         for i in "${!qmd_files[@]}"; do
             log_file="$WORK_DIR/post-$i.log"
             status_file="$WORK_DIR/post-$i.status"
             logs+=("$log_file")
             statuses+=("$status_file")
             (process_qmd_file "${qmd_files[$i]}" "$status_file") > "$log_file" 2>&1 &
-            pids+=("$!")
+            worker_pids+=("$!")
             in_flight=$((in_flight + 1))
-            if [ "$in_flight" -ge "$max_jobs" ]; then
-                wait -n || true
+            if [ "$in_flight" -ge "$MAX_JOBS" ]; then
+                if [ "$supports_wait_n" = true ]; then
+                    wait -n || true
+                else
+                    wait "${worker_pids[$next_wait]}" || true
+                    next_wait=$((next_wait + 1))
+                fi
                 in_flight=$((in_flight - 1))
             fi
         done
 
         failed=0
-        for i in "${!pids[@]}"; do
-            if ! wait "${pids[$i]}"; then
+        for i in "${!worker_pids[@]}"; do
+            if ! wait "${worker_pids[$i]}"; then
                 failed=1
             fi
             cat "${logs[$i]}"
@@ -405,6 +442,7 @@ else
                 esac
             fi
         done
+        worker_pids=()
         if [ "$failed" -ne 0 ]; then
             exit 1
         fi
