@@ -152,13 +152,32 @@ MARKDOWN
         initial = self.helper('key')
         self.export()
         self.assertEqual(self.helper('key'), initial)
-        for path in [self.post / 'references.bib', Path('_quarto.yml'), Path('build-blog.sh')]:
+        for path in [
+            self.post / 'references.bib',
+            Path('scripts/render-content.py'),
+            Path('_quarto.yml'),
+            Path('build-blog.sh'),
+        ]:
             before = self.helper('key')
             with (self.root / path).open('a') as output:
-                output.write('\nchanged')
+                output.write('\n# changed')
             self.assertNotEqual(self.helper('key'), before)
         (self.root / self.post / 'index.qmd').unlink()
         self.assertNotEqual(self.helper('key'), before)
+
+    def test_key_ignores_unrelated_assets_scripts_and_plain_markdown_posts(self):
+        initial = self.helper('key')
+        for path in [
+            Path('public/grotto/canopy.svg'),
+            Path('src/assets/images/homepage/self.jpg'),
+            Path('scripts/browser-smoke.mjs'),
+            Path('src/content/blog/2017/plain-post.md'),
+        ]:
+            self.write(path, 'v1\n')
+            self.run_command('git', 'add', str(path))
+            self.assertEqual(self.helper('key'), initial)
+            self.write(path, 'v2\n')
+            self.assertEqual(self.helper('key'), initial)
 
     def test_no_quarto_posts_is_valid(self):
         shutil.rmtree(self.root / self.post)

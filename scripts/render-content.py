@@ -23,10 +23,16 @@ def posts():
 
 
 def fingerprint(toolchain=False):
+    paths = [
+        *(str(post.parent) for post in posts()),
+        'scripts/render-content.py',
+        'build-blog.sh',
+        '_quarto.yml',
+        '.github/workflows/content-render.yml',
+    ]
     inputs = subprocess.check_output([
         'git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--',
-        'src/content/blog', 'src/assets', 'public', 'scripts', 'build-blog.sh',
-        '_quarto.yml', '.github/workflows/content-render.yml',
+        *paths,
     ]).decode().split('\0')
     digest = hashlib.sha256()
     for name in sorted(set(inputs) - {''}):
