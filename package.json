@@ -17,7 +17,7 @@
     "lint:css:fix": "stylelint \"src/**/*.css\" --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "quality:check": "bun run typecheck && bun run lint:js && bun run test:lint-rules && bun run test:markdown && bun run lint:css && bun run format:check",
+    "quality:check": "node scripts/quality-check.mjs",
     "quality:fix": "bun run lint:js:fix && bun run lint:css:fix && bun run format",
     "quality:full": "bun run quality:check && bun run test:site",
     "lighthouse": "lighthouse \"${SITE_TEST_URL:-http://127.0.0.1:4321}\" --output html --output-path ./lighthouse-report.html",
