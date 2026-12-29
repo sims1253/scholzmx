@@ -221,6 +221,43 @@ function told(card, tooth) {
   };
 }
 
+// Where each margin note stands: out in the margin or boxed in the text column, how wide it
+// is against the width it asks for, its gap to the text, and whether any short code in it
+// broke across lines. Runs in the page.
+function marginNotesOf(notes) {
+  return notes.map((note) => {
+    const style = getComputedStyle(note);
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position: absolute; width: var(--margin-note-width); height: var(--margin-note-gap)';
+    document.body.append(probe);
+    const wanted = probe.getBoundingClientRect();
+    probe.remove();
+    const rect = note.getBoundingClientRect();
+    const column = note.closest('.prose').getBoundingClientRect();
+    return {
+      inMargin: style.float === 'right',
+      width: rect.width,
+      wantedWidth: wanted.width,
+      gap: rect.left - column.right,
+      wantedGap: wanted.height,
+      columnWidth: column.width,
+      roomRight: document.documentElement.clientWidth - rect.right,
+      brokenCode: [...note.querySelectorAll('code')]
+        .filter((code) => code.textContent.length <= 8 && code.getClientRects().length > 1)
+        .map((code) => code.textContent),
+    };
+  });
+}
+
+// In the margin a note has its full width and gap; in the column it fills the column.
+function wellPlaced(note) {
+  const placed = note.inMargin
+    ? Math.abs(note.width - note.wantedWidth) <= 1 && Math.abs(note.gap - note.wantedGap) <= 1
+    : Math.abs(note.width - note.columnWidth) <= 1;
+  return placed && note.roomRight >= 0 && note.brokenCode.length === 0;
+}
+
 async function gotoReady(page, url) {
   const response = await page.goto(url, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
@@ -368,6 +405,11 @@ async function checkViewport(browser, width, paths, errors, verifiedTilePairs) {
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
         `Horizontal overflow: ${path} at ${width}px`
+      );
+      const notes = await page.$$eval('.margin-note', marginNotesOf);
+      assert.ok(
+        notes.every((note) => note.inMargin === (width === 1440) && wellPlaced(note)),
+        `Margin note misplaced on ${path} at ${width}px: ${JSON.stringify(notes)}`
       );
       assert.equal(
         await page.$$eval('.sc-mark-ants', (elements) => elements.length),
@@ -614,7 +656,15 @@ try {
   const blogPaths = [...globSync('**/index.html', { cwd: 'dist/blog' })]
     .filter((path) => path !== 'index.html')
     .map((path) => `/blog/${path.replace(/index\.html$/, '')}`);
-  const paths = ['/', '/blog/', '/recipes/', '/research/', '/projects/', ...blogPaths];
+  const paths = [
+    '/',
+    '/blog/',
+    '/recipes/',
+    '/recipes/hokkaido-dinner-rolls/',
+    '/research/',
+    '/projects/',
+    ...blogPaths,
+  ];
   const verifiedTilePairs = new Set();
   await Promise.all([
     ...[1440, 1280, 390].map((width) =>

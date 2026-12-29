@@ -32,7 +32,7 @@ Built with [Astro](https://astro.build) because it lets me write content in Quar
 - `Niche.astro` - A niche in the grotto's wall: the writing desk, pantry shelf, workbench and folio on the homepage, each with the newest thing made there, and an empty one on the 404 page
 - `RecipeCard.astro` - Recipes as data: Michael Chu's recipe table, a step list, and a cooking mode with timers (format in `COMPONENT-USAGE.md`)
 
-Margin notes come from `> margin:` blockquotes in Markdown and are placed by `src/scripts/margin-notes.ts`.
+Margin notes come from `> margin:` blockquotes in Markdown and are placed by `src/styles/margin-notes.css`.
 
 ### The Doodad System
 Random decorative elements that make cards feel more organic. Seeded tilts and offsets, paper stacks, tape, doodles and coffee rings make every card a little different. See `DOODAD_GUIDE.md` for the technical details.
