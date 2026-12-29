@@ -113,7 +113,12 @@ const linkLabel = (kind: string) => (kind === 'pdf' || kind === 'doi' ? kind.toU
     color: var(--color-text-primary);
   }
 
+  /* Reuse Alegreya italic from .page-lede and .pub-call instead of loading ET Book italic
+     as a fifth font file on this page (Lighthouse budget caps /research at 4 fonts). */
   .pub-venue {
+    --baseline-drop: var(--baseline-drop-personal);
+
+    font-family: var(--font-body-personal);
     font-size: var(--text-sm);
     font-style: italic;
     color: var(--color-text-muted);
