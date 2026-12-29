@@ -65,6 +65,20 @@
     line-height: inherit;
   }
 
+  .prose .table-wrap {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    margin-block: var(--space-lg);
+  }
+
+  .prose .table-wrap > table {
+    margin-block: 0;
+  }
+
+  .prose :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+
   /* Pictures in running text are pasted in like prints: a sheet held by two paper
      strips. Plots and photographs alike; captions sit on the print. On the sheet each
      picture is mounted as a plate (paper.css). */
