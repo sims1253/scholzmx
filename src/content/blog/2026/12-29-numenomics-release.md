@@ -115,12 +115,12 @@ model exposure[Clinic, Person](
 }
 ```
 
+> margin: Proved and tested directly with `NaN` inputs. This is one of the places where it feels very nice to know that the implemented method is correct and not just a heuristic with potential blind spots.
+
 Pass 4 recognizes that each `x[i]` enters two normal factors affinely (one masked by `mi(missing[i])` and one observed through `y[i]`) and eliminates all 180 latent `x[i]` parameters at compile time.
 Pass 5 skips `x` and non-centers `a[Clinic]`.
 Sampling dimension drops from 199D to 19D.
 Missing observations branch before reading `reading[i]`, so `NaN` placeholders in missing rows never form `0.0 * NaN`.
-
-> margin: Proved and tested directly with `NaN` inputs. This is one of the places where it feels very nice to know that the implemented method is correct and not just a heuristic with potential blind spots.
 
 On the gallery dataset, 4 chains of 1,000 draws run in about 0.2 s with no divergences, $\hat{R} \le 1.002$, and bulk ESS above 3,900 on `b_x`. The joint fit recovers `b_x = 0.75` (90% CI `0.61–0.89`, truth `0.80`), compared with complete-case attenuation at `0.56` (`0.46–0.67`).
 
@@ -197,41 +197,9 @@ I tried my best to run the [benchmarks](https://eval.numenomics.com/) in such a 
 MCMC peers run fixed budgets of 4 chains of 1,000 warmup + 1,000 draws (`adapt_delta = 0.8`, `max_treedepth = 10`, 4 seeds/model on `cpu-4` on an AMD Ryzen 9 5900X), and BlackJAX SMC runs 4 independent clouds of 1,000 particles.
 Cascade is scored in three modes: `blackbox` (BridgeStan `(logp, grad)` only, Layer 1), `whitebox` (BridgeStan plus `ModelGraph` structural analysis, Layer 2 + Layer 1), and `full_native` (`.num` compiled directly in pure Rust with zero C++ build).
 
-Active CPU peers in the `v0.8.0` sweep are CmdStan (`diag_e` and `dense_e`), nutpie, walnutpie, Stanli, NumPyro, and BlackJAX SMC, evaluated across 32 models (128 cells per method).
-
 > margin: I kept 9 of those 32 models (2 PosteriorDB holdouts and 7 orthogonal models) out of my dev and autoresearch loop as a canary in case the loop was gaming on the models it saw. That hasn't been an issue in this project so far but has helped me in the past.
 
-
-### All 32 models (`cpu-4`, 128 cells/method)
-
-| Method | OK | Standard+ | Precision | Reliable | Diag Clean | Flagged | Silent Fail | Med Compile (s) | Med Wall (s) | Med Total (s) | Med Bias-ESS/s |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `numenomics_whitebox` | 128/128 | **90.6%** | **85.9%** | **100.0%** | **99.2%** | **0** | **0** | 17.15 | **0.37** | 18.54 | **848.7** |
-| `numenomics_blackbox` | 128/128 | 89.1% | 79.7% | 96.1% | 90.6% | 5 | 0 | 17.15 | 1.03 | 21.19 | 287.8 |
-| `stanli` | 127/128 | 71.9% | 53.1% | 79.7% | 64.1% | 24 | 2 | 0.01 | 0.99 | 1.01 | 211.9 |
-| `numpyro` | 128/128 | 72.7% | 60.2% | 80.5% | 64.1% | 23 | 2 | 3.19 | 0.89 | 4.13 | 186.6 |
-| `cmdstan_diag_e` | 127/128 | 74.2% | 59.4% | 81.2% | 64.1% | 22 | 2 | 14.67 | 2.66 | 17.43 | 88.6 |
-| `nutpie` | 128/128 | 68.0% | 58.6% | 70.3% | 50.8% | 38 | 0 | 17.17 | 2.37 | 22.95 | 78.7 |
-| `cmdstan_dense_e` | 123/128 | 67.2% | 53.9% | 76.6% | 46.9% | 25 | 5 | 14.71 | 6.05 | 21.99 | 57.0 |
-| `walnutpie` | 128/128 | 28.9% | 17.2% | 27.3% | 0.0% | 92 | 1 | 17.16 | 1.25 | 21.79 | 3.5 |
-| `blackjax_smc` | 116/128 | 50.0% | 40.6% | 59.4% | 69.5% | 27 | 25 | 1.79 | 54.86 | 56.67 | 3.1 |
-
-### The 26 `.num` models (adding zero-C++ `full_native`, 104 cells/method)
-
-When you run `.num` directly instead of going through BridgeStan's C++ build. You can see how the full native path still has some rough edges compared to the whitebox path.
-
-| Method | OK | Standard+ | Precision | Reliable | Diag Clean | Flagged | Silent Fail | Med Compile (s) | Med Wall (s) | Med Total (s) | Med Bias-ESS/s |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `numenomics_full_native` | 104/104 | **88.5%** | **84.6%** | 98.1% | 96.2% | 2 | **0** | **0.029** | 0.42 | **0.42** | 676.9 |
-| `numenomics_whitebox` | 104/104 | **88.5%** | **84.6%** | **100.0%** | **99.0%** | **0** | **0** | 17.528 | **0.37** | 18.54 | **848.7** |
-| `numenomics_blackbox` | 104/104 | 87.5% | 83.7% | 97.1% | 95.2% | 3 | 0 | 17.528 | 1.03 | 20.81 | 337.4 |
-| `numpyro` | 104/104 | 70.2% | 60.6% | 83.7% | 73.1% | 15 | 2 | 3.186 | 0.70 | 4.00 | 266.5 |
-| `stanli` | 103/104 | 71.2% | 54.8% | 81.7% | 71.2% | 17 | 2 | 0.013 | 0.66 | 0.68 | 238.2 |
-| `cmdstan_diag_e` | 103/104 | 70.2% | 59.6% | 83.7% | 73.1% | 15 | 2 | 14.598 | 2.44 | 16.85 | 88.6 |
-| `nutpie` | 104/104 | 64.4% | 58.7% | 72.1% | 59.6% | 29 | 0 | 17.552 | 1.94 | 22.86 | 78.7 |
-| `cmdstan_dense_e` | 99/104 | 62.5% | 52.9% | 75.0% | 53.8% | 21 | 5 | 14.606 | 6.05 | 21.99 | 57.0 |
-| `walnutpie` | 104/104 | 33.7% | 21.2% | 29.8% | 0.0% | 72 | 1 | 17.546 | 1.25 | 22.47 | 5.3 |
-| `blackjax_smc` | 92/104 | 50.0% | 42.3% | 60.6% | 69.2% | 20 | 21 | 1.730 | 54.86 | 56.67 | 3.5 |
+Active CPU peers in the `v0.8.0` sweep are CmdStan (`diag_e` and `dense_e`), nutpie, walnutpie, Stanli, NumPyro, and BlackJAX SMC, evaluated across 32 models (128 cells per method).
 
 Full per-model receipts, wall times, and diagnostics for every seed are published at [eval.numenomics.com](https://eval.numenomics.com/).
 
