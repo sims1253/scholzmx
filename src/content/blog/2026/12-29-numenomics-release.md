@@ -4,6 +4,8 @@ description: "Certified compile-time model simplification with exact joint poste
 date: 2026-12-29
 categories: [Statistics, Software]
 tags: ["numenomics", "Bayesian", "PPL", "Rust", "MCMC"]
+heroImage: ../../../assets/images/projects/numenomics-logo.webp
+heroImagePositionY: -0.06
 draft: false
 ---
 
