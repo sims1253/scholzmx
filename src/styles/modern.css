@@ -67,7 +67,8 @@ html {
   pre,
   .math-display,
   .post-contents nav,
-  .rc-table-wrap {
+  .rc-table-wrap,
+  .table-wrap {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--color-walnut) 40%, transparent) transparent;
   }
@@ -76,7 +77,8 @@ html {
     pre::-webkit-scrollbar,
     .math-display::-webkit-scrollbar,
     .post-contents nav::-webkit-scrollbar,
-    .rc-table-wrap::-webkit-scrollbar {
+    .rc-table-wrap::-webkit-scrollbar,
+    .table-wrap::-webkit-scrollbar {
       width: 10px;
       height: 10px;
     }
@@ -84,7 +86,8 @@ html {
     pre::-webkit-scrollbar-thumb,
     .math-display::-webkit-scrollbar-thumb,
     .post-contents nav::-webkit-scrollbar-thumb,
-    .rc-table-wrap::-webkit-scrollbar-thumb {
+    .rc-table-wrap::-webkit-scrollbar-thumb,
+    .table-wrap::-webkit-scrollbar-thumb {
       background-color: color-mix(in srgb, var(--color-walnut) 45%, transparent);
       border-radius: 999px;
       border: 2px solid transparent;
@@ -94,7 +97,8 @@ html {
     pre::-webkit-scrollbar-track,
     .math-display::-webkit-scrollbar-track,
     .post-contents nav::-webkit-scrollbar-track,
-    .rc-table-wrap::-webkit-scrollbar-track {
+    .rc-table-wrap::-webkit-scrollbar-track,
+    .table-wrap::-webkit-scrollbar-track {
       background: transparent;
     }
   }

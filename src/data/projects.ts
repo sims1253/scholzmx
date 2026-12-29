@@ -1,9 +1,11 @@
+import numenomicsLogo from '../assets/images/projects/numenomics-logo.webp';
 import ryLogo from '../assets/images/projects/ry-logo.webp';
 import starlingLogo from '../assets/images/projects/starling-logo.webp';
 import janusLogo from '../assets/images/projects/janus-logo.webp';
 import huerdLogo from '../assets/images/projects/huerd-logo.png';
 import hrvesterLogo from '../assets/images/projects/hrvester-logo.png';
 // Each logo's relief, for the light on its sticker (scripts/make-print-reliefs.mjs).
+import numenomicsRelief from '../assets/images/projects/relief/numenomics.webp?url';
 import ryRelief from '../assets/images/projects/relief/ry.webp?url';
 import starlingRelief from '../assets/images/projects/relief/starling.webp?url';
 import janusRelief from '../assets/images/projects/relief/janus.webp?url';
@@ -12,6 +14,20 @@ import hrvesterRelief from '../assets/images/projects/relief/hrvester.webp?url';
 
 /** Software I have built, in the order it should be shown: newest first. */
 export const projects = [
+  {
+    title: 'Numenomics — Probabilistic Programming & Inference',
+    description:
+      'Declarative probabilistic programming language with a proof-carrying compiler and Rust SIMD posterior sampler.',
+    year: 2026,
+    status: 'Active',
+    banner: numenomicsLogo,
+    relief: numenomicsRelief,
+    tech: ['Rust', 'Lean 4', 'Python', 'R', 'Julia'],
+    links: [
+      { type: 'GitHub', url: 'https://github.com/Numenomics/numenomics' },
+      { type: 'Docs', url: 'https://numenomics.com/docs/' },
+    ],
+  },
   {
     title: 'ry — Static Checker for R',
     description:
