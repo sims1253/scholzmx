@@ -484,11 +484,16 @@ async function checkInteractions(browser, errors) {
         const heldChunk = new Promise((resolve) => {
           releaseChunk = resolve;
         });
+        let markHeld;
+        const chunkHeld = new Promise((resolve) => {
+          markHeld = resolve;
+        });
         let held = false;
         await page.setRequestInterception(true);
         const intercept = (request) => {
           if (!held && /\/_astro\/.*\.js$/i.test(request.url())) {
             held = true;
+            markHeld();
             void heldChunk.then(() => request.continue());
             return;
           }
@@ -509,7 +514,28 @@ async function checkInteractions(browser, errors) {
             },
             term
           );
-          assert.ok(held, 'Expected lazy Pagefind UI chunk request during placeholder handoff');
+          let timeout;
+          try {
+            await Promise.race([
+              chunkHeld,
+              new Promise((_, reject) => {
+                timeout = setTimeout(
+                  () =>
+                    reject(
+                      new assert.AssertionError({
+                        message:
+                          'Expected lazy Pagefind UI chunk request during placeholder handoff',
+                        actual: false,
+                        expected: true,
+                      })
+                    ),
+                  10000
+                );
+              }),
+            ]);
+          } finally {
+            clearTimeout(timeout);
+          }
           assert.notEqual(
             await page.$eval('.nc-item', (card) => card.style.display),
             'none',
